@@ -15,11 +15,14 @@ import org.apache.flink.api.common.eventtime.WatermarkOutput;
 import org.apache.flink.api.common.eventtime.WatermarkOutputMultiplexer;
 import org.apache.flink.api.common.eventtime.WatermarksWithIdleness;
 import org.apache.flink.api.common.typeinfo.Types;
+import org.apache.flink.runtime.checkpoint.OperatorSubtaskState;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
+import org.apache.flink.streaming.api.operators.StreamMap;
 import org.apache.flink.streaming.api.transformations.OneInputTransformation;
 import org.apache.flink.streaming.runtime.streamrecord.StreamRecord;
 import org.apache.flink.streaming.util.KeyedOneInputStreamOperatorTestHarness;
+import org.apache.flink.streaming.util.OneInputStreamOperatorTestHarness;
 import org.apache.flink.streaming.util.ProcessFunctionTestHarnesses;
 import org.apache.flink.util.clock.ManualClock;
 import org.junit.jupiter.api.Test;
@@ -108,18 +111,80 @@ class OperatorTest {
   }
 
   @Test
-  void duplicatesAreDropped() throws Exception {
+  void duplicatesAreDroppedAndTooLateFirstCopiesGoToTheSideOutput() throws Exception {
     try (var h =
         ProcessFunctionTestHarnesses.forKeyedProcessFunction(
-            new DedupeByEventId(), TripEvent::getEventId, Types.STRING)) {
+            new DedupeByEventId(), (Ingested i) -> i.event().getEventId(), Types.STRING)) {
       TripEvent a = requested("a", 1, "2025-01-15T13:00:00Z");
       TripEvent b = requested("b", 1, "2025-01-15T13:00:01Z");
-      h.processElement(a, 1);
-      h.processElement(b, 2);
-      h.processElement(a, 3);
-      h.processElement(TripEvent.newBuilder(b).build(), 4);
+      TripEvent c = requested("c", 1, "2025-01-15T12:00:00Z");
+      h.processElement(new Ingested(0, a, false), 1);
+      h.processElement(new Ingested(0, b, false), 2);
+      h.processElement(new Ingested(0, a, false), 3);
+      h.processElement(new Ingested(0, TripEvent.newBuilder(b).build(), false), 4);
+      h.processElement(new Ingested(0, c, true), 5);
+      h.processElement(new Ingested(0, c, true), 6);
       assertThat(h.extractOutputValues()).containsExactly(a, b);
+      assertThat(h.getSideOutput(LateByPartition.TOO_LATE))
+          .extracting(StreamRecord::getValue)
+          .containsExactly(c);
     }
+  }
+
+  /**
+   * Each partition is judged against its own watermark: a 13:00 event is too late after 13:10 on
+   * its partition, but not after 13:10 on another one.
+   */
+  @Test
+  void lateIsDecidedPerPartition() throws Exception {
+    try (var h = lateHarness()) {
+      h.open();
+      h.processElement(in(0, requested("p0", 1, "2025-01-15T13:10:00Z")), 0);
+      h.processElement(in(1, requested("p1", 1, "2025-01-15T13:00:00Z")), 0);
+      h.processElement(in(0, requested("late", 1, "2025-01-15T13:00:00Z")), 0);
+      // DriverArrived changes no metric, so it is never too late.
+      h.processElement(in(0, TestEvents.arrived("arr", 1, "2025-01-15T13:00:00Z")), 0);
+      assertThat(h.extractOutputValues())
+          .extracting(i -> i.event().getEventId() + "=" + i.tooLate())
+          .containsExactly("p0/req=false", "p1/req=false", "late/req=true", "arr/arr=false");
+    }
+  }
+
+  /** The boundary is Flink's: window end − 1 + allowed lateness <= watermark. */
+  @Test
+  void tooLateBoundaryMatchesTheWindowOperator() {
+    long ts = Instant.parse("2025-01-15T13:03:00Z").toEpochMilli();
+    assertThat(LateByPartition.tooLate(ts, WINDOW_END + LATENESS - 2)).isFalse();
+    assertThat(LateByPartition.tooLate(ts, WINDOW_END + LATENESS - 1)).isTrue();
+  }
+
+  /**
+   * After a restore, possibly on another subtask, a partition's maximum event time is what it was
+   * at the checkpoint, so replayed records are judged exactly as before the failure.
+   */
+  @Test
+  void partitionWatermarksSurviveRestoreOnAnySubtask() throws Exception {
+    OperatorSubtaskState snapshot;
+    try (var h = lateHarness()) {
+      h.open();
+      h.processElement(in(3, requested("p3", 1, "2025-01-15T13:10:00Z")), 0);
+      snapshot = h.snapshot(1, 1);
+    }
+    try (var h = lateHarness()) {
+      h.initializeState(snapshot);
+      h.open();
+      h.processElement(in(3, requested("late", 1, "2025-01-15T13:00:00Z")), 0);
+      assertThat(h.extractOutputValues()).extracting(Ingested::tooLate).containsExactly(true);
+    }
+  }
+
+  private static OneInputStreamOperatorTestHarness<Ingested, Ingested> lateHarness()
+      throws Exception {
+    return new OneInputStreamOperatorTestHarness<>(new StreamMap<>(new LateByPartition()));
+  }
+
+  private static Ingested in(int partition, TripEvent e) {
+    return new Ingested(partition, e, false);
   }
 
   /**
@@ -156,7 +221,7 @@ class OperatorTest {
   @Test
   void watermarkTrailsMaxEventTimeByTheBound() {
     List<Long> wms = new ArrayList<>();
-    var g = new Watermarks.Advancing(Watermarks.OUT_OF_ORDERNESS);
+    var g = new Watermarks.Advancing<TripEvent>(Watermarks.OUT_OF_ORDERNESS);
     WatermarkOutput out = recording(wms);
     for (String t : List.of("13:00:00", "13:00:30", "13:00:10", "13:00:30", "13:01:00")) {
       TripEvent e = requested("x", 1, "2025-01-15T" + t + "Z");
@@ -171,7 +236,7 @@ class OperatorTest {
 
   private static WatermarkGenerator<TripEvent> generator(ManualClock clock) {
     return new WatermarksWithIdleness<>(
-        new Watermarks.Advancing(Watermarks.OUT_OF_ORDERNESS), Watermarks.IDLENESS, clock);
+        new Watermarks.Advancing<>(Watermarks.OUT_OF_ORDERNESS), Watermarks.IDLENESS, clock);
   }
 
   private static void emit(

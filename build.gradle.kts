@@ -29,7 +29,7 @@ subprojects {
     tasks.named<JavaCompile>("compileTestJava") { options.compilerArgs.add("-Xlint:-try") }
 
     tasks.named<Test>("test") {
-        useJUnitPlatform { excludeTags("integration") }
+        useJUnitPlatform { excludeTags("integration", "failure") }
         maxHeapSize = "2g"
     }
 

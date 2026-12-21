@@ -10,14 +10,18 @@ import org.apache.flink.streaming.api.functions.KeyedProcessFunction;
 import org.apache.flink.util.Collector;
 import tripstream.events.TripEvent;
 
-/** Keyed by event_id: passes the first copy of each event and drops the rest. */
-public final class DedupeByEventId extends KeyedProcessFunction<String, TripEvent, TripEvent> {
+/**
+ * Keyed by event_id: passes the first copy of each event and drops the rest. Too-late first copies
+ * go to {@link LateByPartition#TOO_LATE}. Copies of an event share a partition (the key is
+ * trip_id), so a later copy is never on time when the first was late.
+ */
+public final class DedupeByEventId extends KeyedProcessFunction<String, Ingested, TripEvent> {
   /**
    * Processing-time TTL. An event's copies matter only while its window can still change: the
    * event-time horizon is out-of-orderness + allowed lateness + window = 1 + 3 + 5 = 9 min. At
    * replay speed >= 1x that is at most 9 min of wall time; one hour leaves margin for slow
    * checkpoints and restarts. A copy arriving later than that is late anyway (it goes to
-   * events_late, where the daily rebuild dedupes it).
+   * events_late, and the daily rebuild dedupes it).
    */
   static final Duration TTL = Duration.ofHours(1);
 
@@ -38,12 +42,16 @@ public final class DedupeByEventId extends KeyedProcessFunction<String, TripEven
   }
 
   @Override
-  public void processElement(TripEvent e, Context ctx, Collector<TripEvent> out) throws Exception {
+  public void processElement(Ingested in, Context ctx, Collector<TripEvent> out) throws Exception {
     if (seen.value() != null) {
       duplicates.inc();
       return;
     }
     seen.update(true);
-    out.collect(e);
+    if (in.tooLate()) {
+      ctx.output(LateByPartition.TOO_LATE, in.event());
+    } else {
+      out.collect(in.event());
+    }
   }
 }

@@ -5,7 +5,6 @@ import org.apache.flink.api.common.eventtime.Watermark;
 import org.apache.flink.api.common.eventtime.WatermarkGenerator;
 import org.apache.flink.api.common.eventtime.WatermarkOutput;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
-import tripstream.events.TripEvent;
 
 /** Event-time watermarks, generated per Kafka partition (split) by the source. */
 public final class Watermarks {
@@ -24,19 +23,19 @@ public final class Watermarks {
 
   private Watermarks() {}
 
-  public static WatermarkStrategy<TripEvent> strategy() {
-    return WatermarkStrategy.<TripEvent>forGenerator(ctx -> new Advancing(OUT_OF_ORDERNESS))
-        .withTimestampAssigner((e, ts) -> e.getEventTime().toEpochMilli())
+  public static WatermarkStrategy<Ingested> strategy() {
+    return WatermarkStrategy.<Ingested>forGenerator(ctx -> new Advancing<>(OUT_OF_ORDERNESS))
+        .withTimestampAssigner((e, ts) -> e.event().getEventTime().toEpochMilli())
         .withIdleness(IDLENESS);
   }
 
   /**
    * Bounded out-of-orderness that emits on the event that advances it, not on a timer. Which events
    * are late then depends only on the order records are read in, not on wall-clock timing, so
-   * lateness is reproducible: the integration test predicts exactly which events reach events_late.
-   * Cost: one watermark per distinct event-time millisecond per partition, at most.
+   * window firings are reproducible too. {@link LateByPartition} applies the same formula. Cost:
+   * one watermark per distinct event-time millisecond per partition, at most.
    */
-  static final class Advancing implements WatermarkGenerator<TripEvent> {
+  static final class Advancing<T> implements WatermarkGenerator<T> {
     private final long boundMs;
     private long maxTs = Long.MIN_VALUE;
     private long emitted = Long.MIN_VALUE;
@@ -46,7 +45,7 @@ public final class Watermarks {
     }
 
     @Override
-    public void onEvent(TripEvent event, long ts, WatermarkOutput out) {
+    public void onEvent(T event, long ts, WatermarkOutput out) {
       if (ts <= maxTs) {
         return;
       }

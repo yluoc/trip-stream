@@ -51,18 +51,39 @@ public final class Rows {
   }
 
   public static RowData metrics(ZoneMetrics.Row m) {
-    return GenericRowData.of(
-        m.zoneId(),
-        ts(m.windowStart()),
-        ts(m.windowEnd()),
-        m.requests(),
-        m.pickups(),
-        m.waitP50S(),
-        m.waitP90S(),
-        m.completions(),
-        m.demandSupplyProxyRatio(),
-        m.fareSumCents(),
-        m.meanFareCents());
+    Object[] v = metricValues(m);
+    for (int i = 0; i < v.length; i++) {
+      if (v[i] instanceof Instant t) {
+        v[i] = ts(t);
+      }
+    }
+    return GenericRowData.of(v);
+  }
+
+  /**
+   * A metrics row as plain Java values (Instant for timestamps) in the column order of {@link
+   * Tables#ZONE_METRICS_SCHEMA}. Every store writes these columns under these names.
+   */
+  public static Object[] metricValues(ZoneMetrics.Row m) {
+    return new Object[] {
+      m.zoneId(),
+      m.windowStart(),
+      m.windowEnd(),
+      m.requests(),
+      m.pickups(),
+      m.waitP50S(),
+      m.waitP90S(),
+      m.completions(),
+      m.demandSupplyProxyRatio(),
+      m.fareSumCents(),
+      m.meanFareCents()
+    };
+  }
+
+  public static java.util.List<String> metricColumns() {
+    return Tables.ZONE_METRICS_SCHEMA.columns().stream()
+        .map(org.apache.iceberg.types.Types.NestedField::name)
+        .toList();
   }
 
   private static TimestampData ts(Instant i) {

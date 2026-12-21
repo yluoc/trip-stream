@@ -59,10 +59,42 @@ services:
       timeout: 5s
       retries: 20
 
+  cassandra:
+    image: cassandra:5.0.9
+    environment:
+      MAX_HEAP_SIZE: 768M
+      HEAP_NEWSIZE: 128M
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra:/var/lib/cassandra
+      - ./cassandra/migrations:/migrations:ro
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "SELECT release_version FROM system.local"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  # AOF so a restart keeps the latest windows; a crash can lose the last second
+  # of writes, which leaves a zone's previous window until its next write or TTL.
+  redis:
+    image: redis:8.12.2
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   # Session cluster: jobs are submitted (make run-flink) and upgraded through
   # savepoints without rebuilding or restarting containers.
   jobmanager:
-    image: flink:2.3.1
+    build: docker/flink
+    image: tripstream/flink:2.3.1
     command: jobmanager
     environment: &flink-env
       ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-presto-2.3.1.jar
@@ -72,7 +104,17 @@ services:
         taskmanager.memory.process.size: 4096m
         # RocksDB state here is small; give the Iceberg writers the heap instead.
         taskmanager.memory.managed.fraction: 0.2
+        # The job jar is ~190 MB of classes; leave room for the old and new copies
+        # while a job restarts or is upgraded.
+        taskmanager.memory.jvm-metaspace.size: 512m
         taskmanager.numberOfTaskSlots: 4
+        # Notice a killed TaskManager in seconds, not the default 50 s.
+        heartbeat.interval: 2000
+        heartbeat.timeout: 15000
+        # Cap the backoff so repeated failures don't stretch recovery to minutes.
+        restart-strategy.type: exponential-delay
+        restart-strategy.exponential-delay.max-backoff: 10 s
+        restart-strategy.exponential-delay.reset-backoff-threshold: 5 min
         parallelism.default: 4
         execution.checkpointing.dir: s3://flink/checkpoints
         execution.checkpointing.savepoint-dir: s3://flink/savepoints
@@ -98,7 +140,7 @@ services:
       retries: 30
 
   taskmanager:
-    image: flink:2.3.1
+    image: tripstream/flink:2.3.1
     command: taskmanager
     environment: *flink-env
     ports:
@@ -110,3 +152,5 @@ volumes:
   redpanda:
   minio:
   postgres:
+  cassandra:
+  redis:

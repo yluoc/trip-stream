@@ -10,6 +10,8 @@ val flinkProvided =
         libs.flink.table.runtime,
         // Part of flink-dist in the image; the Kafka connector expects it there.
         libs.flink.connector.base,
+        // In the image's lib/ (docker/flink): JDBC drivers must not be loaded per job.
+        libs.postgres,
     )
 
 dependencies {
@@ -30,7 +32,8 @@ dependencies {
     // Iceberg's Flink catalog loader needs Hadoop's Configuration even with S3FileIO.
     implementation(libs.hadoop.client.api)
     runtimeOnly(libs.hadoop.client.runtime)
-    implementation(libs.postgres)
+    implementation(libs.cassandra.driver)
+    implementation(libs.lettuce)
 
     testImplementation(libs.flink.test.utils)
     testImplementation(variantOf(libs.flink.streaming.java) { classifier("tests") })
@@ -44,6 +47,7 @@ dependencies {
     testImplementation(libs.testcontainers.junit)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.redpanda)
+    testImplementation(libs.testcontainers.cassandra)
 }
 
 tasks.shadowJar {
@@ -57,4 +61,14 @@ tasks.register<JavaExec>("icebergMigrate") {
     // Runs outside the cluster, so it also needs the Flink classes the image provides.
     classpath = sourceSets["main"].runtimeClasspath + configurations["compileClasspath"]
     mainClass = "tripstream.flink.IcebergMigrate"
+}
+
+tasks.register<Test>("failureTest") {
+    description = "The failure suite (make test-failure): the compose stack, a real day, injected failures."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("failure") }
+    maxHeapSize = "4g"
+    testLogging { events("passed", "failed"); showStandardStreams = true }
 }

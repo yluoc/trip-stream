@@ -22,7 +22,7 @@ HOST_ARGS := --jdbc-uri jdbc:postgresql://localhost:5432/iceberg_catalog --s3-en
 
 .PHONY: lint test test-integration tlc-data tlc-lock tlc-report fixture golden \
         up down topic schemas-register schemas-check replay measure-lateness \
-        iceberg-migrate run-flink flink-jar
+        iceberg-migrate cassandra-migrate run-flink flink-jar test-failure
 
 lint:
 	@out=$$(cd producer && gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
@@ -114,6 +114,19 @@ measure-lateness: tlc-data
 
 iceberg-migrate:
 	$(GRADLE) :flink-jobs:icebergMigrate --args="$(HOST_ARGS)"
+
+cassandra-migrate:
+	for f in cassandra/migrations/*.cql; do \
+	  echo "$$f"; docker compose exec -T cassandra cqlsh -f /migrations/$$(basename $$f); \
+	done
+
+# The failure suite starts docker-compose.yml itself (on the same host ports),
+# so the make-up stack must be down.
+test-failure: flink-jar
+	@if [[ -n "$$(docker compose ps -q)" ]]; then echo "stop the compose stack first (make down)"; exit 1; fi
+	./scripts/tlc-data.sh verify 2025-01
+	$(GO) build -o ../flink-jobs/build/replay ./cmd/replay
+	$(GRADLE) :flink-jobs:failureTest
 
 flink-jar:
 	$(GRADLE) :flink-jobs:shadowJar

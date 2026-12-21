@@ -15,7 +15,18 @@ public record JobSettings(
     String groupId,
     Map<String, String> catalog,
     Duration checkpointInterval,
-    boolean bounded) {
+    boolean bounded,
+    String cassandraContactPoint,
+    String cassandraDatacenter,
+    String redisUri,
+    Duration redisTtl) {
+
+  /**
+   * A zone's Redis key expires this long (wall time) after its last write, so a stalled pipeline
+   * shows as missing data rather than an old window that looks current. Three windows at 1x replay
+   * speed; a quiet zone with no window for that long also reads as missing, which is true.
+   */
+  static final Duration REDIS_TTL = Duration.ofMinutes(15);
 
   static JobSettings fromArgs(String[] args) {
     ParameterTool p = ParameterTool.fromArgs(args);
@@ -32,6 +43,10 @@ public record JobSettings(
             p.get("s3-access-key", "minioadmin"),
             p.get("s3-secret-key", "minioadmin")),
         Duration.ofSeconds(p.getLong("checkpoint-interval-s", 60)),
-        false);
+        false,
+        p.get("cassandra", "cassandra:9042"),
+        p.get("cassandra-datacenter", "datacenter1"),
+        p.get("redis", "redis://redis:6379"),
+        Duration.ofSeconds(p.getLong("redis-ttl-s", REDIS_TTL.toSeconds())));
   }
 }

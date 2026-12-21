@@ -6,6 +6,8 @@ iceberg = "1.12.0"
 avro = "1.11.4"
 hadoop = "3.4.3"
 postgres = "42.7.15"
+cassandra-driver = "4.19.4"
+lettuce = "7.9.0.RELEASE"
 testcontainers = "2.0.5"
 junit = "6.1.3"
 assertj = "3.27.7"
@@ -31,10 +33,13 @@ hadoop-client-runtime = { module = "org.apache.hadoop:hadoop-client-runtime", ve
 avro = { module = "org.apache.avro:avro", version.ref = "avro" }
 avro-compiler = { module = "org.apache.avro:avro-compiler", version.ref = "avro" }
 postgres = { module = "org.postgresql:postgresql", version.ref = "postgres" }
+cassandra-driver = { module = "org.apache.cassandra:java-driver-core", version.ref = "cassandra-driver" }
+lettuce = { module = "io.lettuce:lettuce-core", version.ref = "lettuce" }
 testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
 testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-redpanda = { module = "org.testcontainers:testcontainers-redpanda" }
+testcontainers-cassandra = { module = "org.testcontainers:testcontainers-cassandra" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }

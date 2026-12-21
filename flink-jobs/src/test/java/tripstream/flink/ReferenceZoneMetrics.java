@@ -71,7 +71,7 @@ final class ReferenceZoneMetrics {
       }
       long t = e.getEventTime().toEpochMilli();
       Key k = new Key(e.getZoneId(), Instant.ofEpochMilli(t - Math.floorMod(t, size)));
-      ZoneMetrics.add(accs.computeIfAbsent(k, x -> new ZoneMetrics.Acc()), e);
+      ZoneMetrics.add(accs.computeIfAbsent(k, x -> ZoneMetrics.newAcc()), e);
     }
     List<ZoneMetrics.Row> rows = new ArrayList<>();
     accs.forEach(

@@ -10,8 +10,14 @@ val flinkProvided =
         libs.flink.table.runtime,
         // Part of flink-dist in the image; the Kafka connector expects it there.
         libs.flink.connector.base,
-        // In the image's lib/ (docker/flink): JDBC drivers must not be loaded per job.
+        // In the image's lib/ (docker/flink): these register drivers or start static threads
+        // that would pin every job's classloader for the TaskManager's lifetime.
         libs.postgres,
+        libs.iceberg.flink.runtime,
+        libs.iceberg.aws.bundle,
+        // Iceberg's Flink catalog loader needs Hadoop's Configuration even with S3FileIO.
+        libs.hadoop.client.api,
+        libs.hadoop.client.runtime,
     )
 
 dependencies {
@@ -27,11 +33,6 @@ dependencies {
         // Confluent's fork of kafka-clients; the Kafka connector brings Apache's.
         exclude(group = "org.apache.kafka", module = "kafka-clients")
     }
-    implementation(libs.iceberg.flink.runtime)
-    implementation(libs.iceberg.aws.bundle)
-    // Iceberg's Flink catalog loader needs Hadoop's Configuration even with S3FileIO.
-    implementation(libs.hadoop.client.api)
-    runtimeOnly(libs.hadoop.client.runtime)
     implementation(libs.cassandra.driver)
     implementation(libs.lettuce)
 
@@ -69,6 +70,6 @@ tasks.register<Test>("failureTest") {
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
     useJUnitPlatform { includeTags("failure") }
-    maxHeapSize = "4g"
+    maxHeapSize = "3g"
     testLogging { events("passed", "failed"); showStandardStreams = true }
 }

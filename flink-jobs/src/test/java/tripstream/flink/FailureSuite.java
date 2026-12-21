@@ -20,7 +20,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -30,9 +32,17 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.OffsetSpec;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.ByteArrayDeserializer;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -60,6 +70,10 @@ class FailureSuite {
   private static final Path MONTH = Path.of("../data/tlc/fhvhv_tripdata_2025-01.parquet");
   private static final Path REPLAY = Path.of("build/replay");
   private static final String JOB_JAR = "build/libs/flink-jobs-all.jar";
+
+  /** Built by make test-failure from UPGRADE_FROM; build/libs is /jobs in the Flink containers. */
+  private static final Path OLD_JOB_JAR = Path.of("build/libs/upgrade-from.jar");
+
   private static final Path RESULTS = Path.of("../bench/results/failure.txt");
   private static final String BOOTSTRAP = "localhost:19092";
   private static final String REGISTRY = "http://localhost:18081";
@@ -75,16 +89,30 @@ class FailureSuite {
   private static final List<String> RESULT_LINES = new ArrayList<>();
 
   private static ComposeContainer stack;
+  private static Run current;
   private static Map<String, String> catalog;
 
   @BeforeAll
   static void start() throws Exception {
     assertThat(MONTH).as("make tlc-data MONTHS=2025-01").exists();
     assertThat(REPLAY).as("make test-failure builds the replayer").exists();
-    // Regression: a JDBC driver in the job jar broke every later job on the same TaskManager
-    // ("No suitable driver") and leaked metaspace on each restart. It lives in docker/flink.
+    assertThat(OLD_JOB_JAR).as("make test-failure builds the UPGRADE_FROM jar").exists();
+    // Regression: from the job jar, the JDBC driver broke every later job on the TaskManager
+    // ("No suitable driver"), and Hadoop's and the AWS SDK's static threads pinned each job's
+    // classes until metaspace ran out after four submissions. They live in docker/flink.
     try (var jar = new java.util.jar.JarFile(JOB_JAR)) {
-      assertThat(jar.getEntry("org/postgresql/Driver.class")).as("JDBC driver in job jar").isNull();
+      assertThat(
+              jar.stream()
+                  .map(java.util.jar.JarEntry::getName)
+                  .filter(
+                      n ->
+                          n.startsWith("org/postgresql/")
+                              || n.startsWith("org/apache/hadoop/")
+                              || n.startsWith("org/apache/iceberg/")
+                              || n.startsWith("software/amazon/awssdk/"))
+                  .findFirst())
+          .as("library that belongs in the image's lib/")
+          .isEmpty();
     }
     stack = new ComposeContainer(new File("../docker-compose.yml")).withBuild(true);
     for (String s : SERVICES) {
@@ -109,17 +137,110 @@ class FailureSuite {
   @AfterAll
   static void stop() throws Exception {
     if (!RESULT_LINES.isEmpty()) {
-      Files.writeString(RESULTS, header() + String.join("\n", RESULT_LINES) + "\n");
+      // make test-failure SCENARIO=... runs one scenario; keep the others' latest lines.
+      Map<String, String> byScenario = new java.util.TreeMap<>();
+      if (Files.exists(RESULTS)) {
+        Files.readAllLines(RESULTS).stream()
+            .filter(l -> !l.startsWith("#") && !l.isBlank())
+            .forEach(l -> byScenario.put(l.split(" ")[0], l));
+      }
+      RESULT_LINES.forEach(l -> byScenario.put(l.split(" ")[0], l));
+      Files.writeString(RESULTS, header() + String.join("\n", byScenario.values()) + "\n");
     }
     if (stack != null) {
       stack.stop();
     }
   }
 
+  /**
+   * A scenario that fails leaves its job and replayer running; without this the next scenario's job
+   * waits for slots while the stale one writes into the tables it just reset.
+   */
+  @AfterEach
+  void stopLeftovers() throws Exception {
+    if (current != null) {
+      current.replay.destroyForcibly();
+      current.sampler.shutdownNow();
+      current.admin.close();
+      current = null;
+    }
+    for (JsonNode j : get("/jobs").path("jobs")) {
+      if (!List.of("FINISHED", "CANCELED", "FAILED").contains(j.path("status").asText())) {
+        exec("flink", "cancel", j.path("id").asText());
+      }
+    }
+  }
+
+  /**
+   * Regression: after a broker restart the Kafka 4 consumer rebootstrapped, opened a fetch session
+   * by topic name and then fetched by topic id, and Redpanda returned nothing for that session's
+   * partitions, forever (redpanda-restart stalled on 3 of 12 partitions). Consumes with the job's
+   * consumer properties through several restarts; every partition must keep moving.
+   */
+  @Test
+  @Order(0)
+  void consumerKeepsFetchingAcrossBrokerRestarts() throws Exception {
+    String topic = "failure-consumer-restart";
+    TopicEvents.createTopic(BOOTSTRAP, topic, 12);
+    List<TopicPartition> partitions =
+        java.util.stream.IntStream.range(0, 12)
+            .mapToObj(p -> new TopicPartition(topic, p))
+            .toList();
+    Properties pp = new Properties();
+    pp.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP);
+    pp.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class);
+    pp.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class);
+    Properties cp = new Properties();
+    cp.putAll(ZoneMetricsJob.CONSUMER_PROPERTIES);
+    cp.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP);
+    cp.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+    cp.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, ByteArrayDeserializer.class);
+    cp.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ByteArrayDeserializer.class);
+    ScheduledExecutorService load = Executors.newSingleThreadScheduledExecutor();
+    try (var producer = new KafkaProducer<byte[], byte[]>(pp);
+        var consumer = new KafkaConsumer<byte[], byte[]>(cp)) {
+      load.scheduleAtFixedRate(
+          () ->
+              partitions.forEach(
+                  tp ->
+                      producer.send(
+                          new ProducerRecord<>(topic, tp.partition(), null, new byte[64]))),
+          0,
+          20,
+          TimeUnit.MILLISECONDS);
+      consumer.assign(partitions);
+      consumer.seekToBeginning(partitions);
+      String id = container("redpanda");
+      for (int i = 1; i <= 4; i++) {
+        // Keep polling through the restart: the stall needs the consumer to reconnect while the
+        // broker comes back.
+        var restart =
+            CompletableFuture.runAsync(() -> DOCKER.restartContainerCmd(id).withTimeout(10).exec());
+        Instant deadline = Instant.now().plus(Duration.ofMinutes(5));
+        while (!restart.isDone() || !healthy(id)) {
+          assertThat(Instant.now()).as("redpanda healthy after restart " + i).isBefore(deadline);
+          consumer.poll(Duration.ofMillis(100));
+        }
+        restart.join();
+        Map<TopicPartition, Long> from = new java.util.HashMap<>();
+        partitions.forEach(tp -> from.put(tp, consumer.position(tp)));
+        deadline = Instant.now().plus(Duration.ofSeconds(60));
+        List<TopicPartition> stuck = partitions;
+        while (!stuck.isEmpty() && Instant.now().isBefore(deadline)) {
+          consumer.poll(Duration.ofMillis(100));
+          stuck = partitions.stream().filter(tp -> consumer.position(tp) <= from.get(tp)).toList();
+        }
+        assertThat(stuck).as("partitions not fetched after restart " + i).isEmpty();
+      }
+    } finally {
+      load.shutdownNow();
+    }
+  }
+
   @Test
   @Order(1)
   void taskManagerKilledTenTimes() throws Exception {
-    Run run = Run.begin("tm-kill", 120);
+    Run run = Run.begin("tm-kill", 120, "/jobs/flink-jobs-all.jar");
     Random rnd = new Random(42);
     for (int i = 0; i < 10; i++) {
       sleep(Duration.ofSeconds(5 + rnd.nextInt(16)));
@@ -135,7 +256,7 @@ class FailureSuite {
   @Test
   @Order(2)
   void redpandaRestarted() throws Exception {
-    Run run = Run.begin("redpanda-restart", 360);
+    Run run = Run.begin("redpanda-restart", 360, "/jobs/flink-jobs-all.jar");
     sleep(Duration.ofSeconds(60));
     Instant failed = Instant.now();
     DOCKER.restartContainerCmd(container("redpanda")).withTimeout(10).exec();
@@ -157,13 +278,61 @@ class FailureSuite {
   }
 
   /**
+   * Upgrades the job through a savepoint to a build that adds a metric, tips_sum_cents, to every
+   * store, following DESIGN.md: with the previous build (UPGRADE_FROM) running against tables at
+   * its schema, migrate Iceberg and Cassandra, and the old job must keep running; then stop with a
+   * savepoint and start the new job from it. Window, dedupe and per-partition state, offsets and
+   * in-flight async rows must all restore. Windows open at the upgrade may have a null
+   * tips_sum_cents (their accumulators missed part of the window); later windows must be exact.
+   */
+  @Test
+  @Order(5)
+  void upgradeThroughSavepoint() throws Exception {
+    Run run = Run.begin("upgrade", 360, "/jobs/upgrade-from.jar", "tips_sum_cents");
+    sleep(Duration.ofSeconds(60));
+    IcebergMigrate.run(catalog);
+    try (CqlSession s = cassandra(false)) {
+      CassandraMigrations.apply(s, CassandraMigrations.DIR);
+    }
+    sleep(Duration.ofSeconds(20));
+    awaitState(run.jobId, "RUNNING");
+
+    Instant stopped = Instant.now();
+    String out = exec("flink", "stop", "--savepointPath", "s3://flink/savepoints", run.jobId);
+    Matcher m = Pattern.compile("Savepoint completed\\. Path: (\\S+)").matcher(out);
+    assertThat(m.find()).as(out).isTrue();
+    awaitState(run.jobId, "FINISHED");
+    run.readableAtUpgrade = endOffsets(run.topic);
+    run.addedColumn = "tips_sum_cents";
+
+    run.jobId = submit("/jobs/flink-jobs-all.jar", m.group(1), run.jobArgs);
+    awaitState(run.jobId, "RUNNING");
+    run.recoveries.add(Duration.between(stopped, run.checkpointTriggeredAfter(Instant.now())));
+    run.finish("upgrade through a savepoint from the UPGRADE_FROM build, stores migrated first");
+  }
+
+  private static Map<Integer, Long> endOffsets(String topic) throws Exception {
+    try (Admin admin = TopicEvents.admin(BOOTSTRAP)) {
+      return admin
+          .listOffsets(
+              TopicEvents.partitions(admin, topic).stream()
+                  .collect(Collectors.toMap(tp -> tp, tp -> OffsetSpec.latest())))
+          .all()
+          .get()
+          .entrySet()
+          .stream()
+          .collect(Collectors.toMap(e -> e.getKey().partition(), e -> e.getValue().offset()));
+    }
+  }
+
+  /**
    * Stops a serving store for OUTAGE. Recovery is measured from the stop to the completion of the
    * first checkpoint triggered once the store is healthy again: checkpoints taken during the outage
    * can complete with the failing writes held as in-flight async state, so they don't show
    * recovery.
    */
   private static void outage(String service, int stopTimeoutS) throws Exception {
-    Run run = Run.begin(service + "-down", 360);
+    Run run = Run.begin(service + "-down", 360, "/jobs/flink-jobs-all.jar");
     sleep(Duration.ofSeconds(60));
     Instant failed = Instant.now();
     String id = container(service);
@@ -185,8 +354,11 @@ class FailureSuite {
     final String name;
     final String topic;
     final String group;
-    final String jobId;
+    final List<String> jobArgs;
+    String jobId;
     final Process replay;
+    String addedColumn;
+    Map<Integer, Long> readableAtUpgrade;
     final Instant started = Instant.now();
     final List<Duration> recoveries = new ArrayList<>();
     final AtomicLong maxLag = new AtomicLong();
@@ -194,22 +366,27 @@ class FailureSuite {
     final ScheduledExecutorService sampler = Executors.newSingleThreadScheduledExecutor();
     final Admin admin = TopicEvents.admin(BOOTSTRAP);
 
-    private Run(String name, String topic, String jobId, Process replay) {
+    private Run(String name, String topic, List<String> jobArgs, String jobId, Process replay) {
       this.name = name;
       this.topic = topic;
       this.group = "zone-metrics-" + name;
+      this.jobArgs = jobArgs;
       this.jobId = jobId;
       this.replay = replay;
       sampler.scheduleWithFixedDelay(this::sampleLag, 0, 2, TimeUnit.SECONDS);
     }
 
-    static Run begin(String name, int speed) throws Exception {
+    /**
+     * @param withoutColumns metric columns to remove from the fresh tables, so they start at the
+     *     schema of an older build
+     */
+    static Run begin(String name, int speed, String jar, String... withoutColumns)
+        throws Exception {
       String topic = "failure-" + name;
-      resetStores();
+      resetStores(withoutColumns);
       TopicEvents.createTopic(BOOTSTRAP, topic, 12);
-      String job =
-          submit(
-              "/jobs/flink-jobs-all.jar",
+      List<String> args =
+          List.of(
               "--topic",
               topic,
               "--group-id",
@@ -219,6 +396,7 @@ class FailureSuite {
               // Longer than the scenario, so every zone's key must still be there at the end.
               "--redis-ttl-s",
               "7200");
+      String job = submit(jar, null, args);
       awaitState(job, "RUNNING");
       Path log = Path.of("build/replay-" + name + ".log");
       Process replay =
@@ -242,7 +420,8 @@ class FailureSuite {
               .redirectErrorStream(true)
               .redirectOutput(log.toFile())
               .start();
-      return new Run(name, topic, job, replay);
+      current = new Run(name, topic, args, job, replay);
+      return current;
     }
 
     private void sampleLag() {
@@ -265,6 +444,24 @@ class FailureSuite {
       } catch (Exception e) {
         // Redpanda is down or restarting; the next sample will see the lag it built up.
       }
+    }
+
+    /**
+     * For an upgrade: the added column may be null in windows starting at or before the newest
+     * event the old job could have read, i.e. any record below the end offsets at the savepoint.
+     */
+    Map<String, Instant> addedAt(List<TopicEvents.Polled> sent) {
+      if (addedColumn == null) {
+        return Map.of();
+      }
+      Instant newest = Instant.EPOCH;
+      for (TopicEvents.Polled p : sent) {
+        if (p.offset() < readableAtUpgrade.get(p.partition())
+            && p.event().getEventTime().isAfter(newest)) {
+          newest = p.event().getEventTime();
+        }
+      }
+      return Map.of(addedColumn, newest);
     }
 
     /** When the first checkpoint triggered at or after {@code t} completed. */
@@ -316,7 +513,8 @@ class FailureSuite {
                 new Invariants.Stores(
                     Catalogs.load(catalog),
                     cassandra,
-                    RedisClient.create("redis://localhost:6379").connect().sync()));
+                    RedisClient.create("redis://localhost:6379").connect().sync()),
+                addedAt(sent));
       }
       RESULT_LINES.add(
           String.format(
@@ -334,15 +532,23 @@ class FailureSuite {
     }
   }
 
-  private static void resetStores() {
+  private static void resetStores(String... withoutColumns) throws java.io.IOException {
     var c = Catalogs.load(catalog);
     for (var id : List.of(Tables.EVENTS_RAW, Tables.EVENTS_LATE, Tables.ZONE_METRICS_5M)) {
       c.dropTable(id, true);
     }
     Tables.ensure(c);
+    for (String col : withoutColumns) {
+      c.loadTable(Tables.ZONE_METRICS_5M).updateSchema().deleteColumn(col).commit();
+    }
     try (CqlSession s = cassandra(true)) {
-      s.execute("TRUNCATE zone_metrics_by_zone");
-      s.execute("TRUNCATE zone_metrics_by_window");
+      CassandraMigrations.apply(s, CassandraMigrations.DIR);
+      for (String t : List.of("zone_metrics_by_zone", "zone_metrics_by_window")) {
+        s.execute("TRUNCATE " + t);
+        for (String col : withoutColumns) {
+          s.execute("ALTER TABLE " + t + " DROP " + col);
+        }
+      }
     }
     RedisClient.create("redis://localhost:6379").connect().sync().flushall();
   }
@@ -355,11 +561,13 @@ class FailureSuite {
     return withKeyspace ? b.withKeyspace(CassandraUpserts.KEYSPACE).build() : b.build();
   }
 
-  private static String submit(String jar, String... args) throws Exception {
-    List<String> cmd =
-        new ArrayList<>(
-            List.of("flink", "run", "-d", "-c", "tripstream.flink.ZoneMetricsJob", jar));
-    cmd.addAll(List.of(args));
+  private static String submit(String jar, String savepoint, List<String> args) throws Exception {
+    List<String> cmd = new ArrayList<>(List.of("flink", "run", "-d"));
+    if (savepoint != null) {
+      cmd.addAll(List.of("-s", savepoint));
+    }
+    cmd.addAll(List.of("-c", "tripstream.flink.ZoneMetricsJob", jar));
+    cmd.addAll(args);
     String out = exec(cmd.toArray(String[]::new));
     Matcher m = Pattern.compile("JobID ([0-9a-f]{32})").matcher(out);
     assertThat(m.find()).as(out).isTrue();
@@ -389,14 +597,13 @@ class FailureSuite {
 
   private static Instant awaitHealthy(String service) throws Exception {
     String id = container(service);
-    await(
-        service + " healthy",
-        Duration.ofMinutes(5),
-        () -> {
-          var health = DOCKER.inspectContainerCmd(id).exec().getState().getHealth();
-          return health != null && "healthy".equals(health.getStatus());
-        });
+    await(service + " healthy", Duration.ofMinutes(5), () -> healthy(id));
     return Instant.now();
+  }
+
+  private static boolean healthy(String containerId) {
+    var health = DOCKER.inspectContainerCmd(containerId).exec().getState().getHealth();
+    return health != null && "healthy".equals(health.getStatus());
   }
 
   private static void awaitState(String job, String state) throws Exception {

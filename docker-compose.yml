@@ -104,8 +104,8 @@ services:
         taskmanager.memory.process.size: 4096m
         # RocksDB state here is small; give the Iceberg writers the heap instead.
         taskmanager.memory.managed.fraction: 0.2
-        # The job jar is ~190 MB of classes; leave room for the old and new copies
-        # while a job restarts or is upgraded.
+        # Room for the libraries in docker/flink plus the old and new copies of the
+        # job's classes while a job restarts or is upgraded.
         taskmanager.memory.jvm-metaspace.size: 512m
         taskmanager.numberOfTaskSlots: 4
         # Notice a killed TaskManager in seconds, not the default 50 s.
@@ -140,6 +140,8 @@ services:
       retries: 30
 
   taskmanager:
+    # Same build as the jobmanager, so compose never tries to pull this local tag.
+    build: docker/flink
     image: tripstream/flink:2.3.1
     command: taskmanager
     environment: *flink-env

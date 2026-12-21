@@ -52,6 +52,14 @@ func TestIntegrationReplayMatchesGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer admCl.Close()
+	// The module returns once ports are mapped; the broker may still be starting
+	// (a busy Docker host once answered the Kafka port with HTTP).
+	for err = admCl.Ping(ctx); err != nil; err = admCl.Ping(ctx) {
+		if ctx.Err() != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 	if _, err := kadm.NewClient(admCl).CreateTopic(ctx, 12, 1, nil, "trip-events"); err != nil {
 		t.Fatal(err)
 	}

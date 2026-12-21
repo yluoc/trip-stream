@@ -14,7 +14,7 @@ class ZoneMetricsTest {
 
   @Test
   void countsEachEventTypeOnce() {
-    ZoneMetrics.Acc acc = new ZoneMetrics.Acc();
+    ZoneMetrics.Acc acc = ZoneMetrics.newAcc();
     ZoneMetrics.add(acc, requested("a", 1, "2025-01-15T13:00:10Z"));
     ZoneMetrics.add(acc, requested("b", 1, "2025-01-15T13:00:20Z"));
     ZoneMetrics.add(acc, requested("c", 1, "2025-01-15T13:00:30Z"));
@@ -32,11 +32,26 @@ class ZoneMetricsTest {
     assertThat(r.demandSupplyProxyRatio()).isEqualTo(1.5);
     assertThat(r.fareSumCents()).isEqualTo(2003);
     assertThat(r.meanFareCents()).isEqualTo(1002); // 1001.5 rounds half up
+    assertThat(r.tipsSumCents()).isEqualTo(0);
+  }
+
+  @Test
+  void tipsSumOverCompletionsAndStayUnknownForARestoredAccumulator() {
+    ZoneMetrics.Acc fresh = ZoneMetrics.newAcc();
+    ZoneMetrics.add(fresh, TestEvents.completed("x", 1, "2025-01-15T13:02:00Z", 1000, 150));
+    ZoneMetrics.add(fresh, TestEvents.completed("y", 1, "2025-01-15T13:03:00Z", 1000, 50));
+    assertThat(ZoneMetrics.result(1, W, W, fresh).tipsSumCents()).isEqualTo(200);
+
+    // What restoring an accumulator saved before tips_sum_cents existed produces.
+    ZoneMetrics.Acc restored = new ZoneMetrics.Acc();
+    ZoneMetrics.add(restored, TestEvents.completed("z", 1, "2025-01-15T13:04:00Z", 1000, 70));
+    assertThat(ZoneMetrics.result(1, W, W, restored).tipsSumCents()).isNull();
+    assertThat(ZoneMetrics.merge(fresh, restored).tipsSumCents).isNull();
   }
 
   @Test
   void emptyRatiosAndPercentilesAreNull() {
-    ZoneMetrics.Acc acc = new ZoneMetrics.Acc();
+    ZoneMetrics.Acc acc = ZoneMetrics.newAcc();
     ZoneMetrics.add(acc, requested("a", 1, "2025-01-15T13:00:10Z"));
     ZoneMetrics.Row r = ZoneMetrics.result(1, W, W.plusSeconds(300), acc);
     assertThat(r.waitP50S()).isNull();
@@ -63,9 +78,9 @@ class ZoneMetricsTest {
 
   @Test
   void mergeEqualsSequentialAdds() {
-    ZoneMetrics.Acc a = new ZoneMetrics.Acc();
-    ZoneMetrics.Acc b = new ZoneMetrics.Acc();
-    ZoneMetrics.Acc all = new ZoneMetrics.Acc();
+    ZoneMetrics.Acc a = ZoneMetrics.newAcc();
+    ZoneMetrics.Acc b = ZoneMetrics.newAcc();
+    ZoneMetrics.Acc all = ZoneMetrics.newAcc();
     for (int i = 0; i < 20; i++) {
       var e =
           started(

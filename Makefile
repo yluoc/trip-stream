@@ -120,13 +120,22 @@ cassandra-migrate:
 	  echo "$$f"; docker compose exec -T cassandra cqlsh -f /migrations/$$(basename $$f); \
 	done
 
+# The build the failure suite upgrades from through a savepoint: the last
+# release whose savepoints must restore into the current job.
+UPGRADE_FROM ?= fd7489688cab
+
+# SCENARIO=<test method> runs one scenario, e.g. SCENARIO=upgradeThroughSavepoint.
 # The failure suite starts docker-compose.yml itself (on the same host ports),
 # so the make-up stack must be down.
 test-failure: flink-jar
 	@if [[ -n "$$(docker compose ps -q)" ]]; then echo "stop the compose stack first (make down)"; exit 1; fi
 	./scripts/tlc-data.sh verify 2025-01
 	$(GO) build -o ../flink-jobs/build/replay ./cmd/replay
-	$(GRADLE) :flink-jobs:failureTest
+	mkdir -p flink-jobs/build/upgrade-from
+	git archive $(UPGRADE_FROM) | tar -x -C flink-jobs/build/upgrade-from
+	cd flink-jobs/build/upgrade-from && ./gradlew -q --no-daemon :flink-jobs:shadowJar
+	cp flink-jobs/build/upgrade-from/flink-jobs/build/libs/flink-jobs-all.jar flink-jobs/build/libs/upgrade-from.jar
+	$(GRADLE) :flink-jobs:failureTest $(if $(SCENARIO),--tests 'tripstream.flink.FailureSuite.$(SCENARIO)')
 
 flink-jar:
 	$(GRADLE) :flink-jobs:shadowJar

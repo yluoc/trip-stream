@@ -1,0 +1,9 @@
+# make test-failure, 2026-12-21T10:44:02.137929795Z
+# host: 24 CPUs; compose stack as in docker-compose.yml (TaskManager 4 slots, 4096m)
+# workload: 2025-01-15 replayed with -default-disorder into a fresh 12-partition topic per scenario; checkpoints every 10 s
+# recovery: failure to completion of the first checkpoint triggered after it (for restarts and outages, after the component was healthy again)
+cassandra-down    records=1983362  cassandra stopped for 60 s, healthy again after 84.8s; recovery 89.2s; max consumer lag 356557; restores from checkpoint 0; run 302.4s; invariant violations 0
+redis-down        records=1983362  redis stopped for 60 s, healthy again after 63.4s; recovery 64.9s; max consumer lag 283622; restores from checkpoint 0; run 299.9s; invariant violations 0
+redpanda-restart  records=1983362  Redpanda restarted, down 6.5s; recovery 10.9s; max consumer lag 133440; restores from checkpoint 0; run 300.5s; invariant violations 0
+tm-kill           records=1983362  10 TaskManager SIGKILLs, 5-20 s apart; recovery 17.5s 13.4s 12.4s 13.9s 18.4s 17.0s 18.1s 23.8s 22.8s 21.5s; max consumer lag 70695; restores from checkpoint 11; run 808.7s; invariant violations 0
+upgrade           records=1983362  upgrade through a savepoint from the UPGRADE_FROM build, stores migrated first; recovery 10.5s; max consumer lag 130347; restores from checkpoint 1; run 300.5s; invariant violations 0

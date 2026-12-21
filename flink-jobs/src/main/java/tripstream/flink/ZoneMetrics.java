@@ -17,7 +17,9 @@ import tripstream.events.TripStarted;
  *   <li>completions: TripCompleted (dropoff zone). This is also the supply proxy: a dropoff is a
  *       driver who just became free in the zone. It is not observed driver supply;
  *   <li>demand_supply_proxy_ratio = requests / completions, null when there are no completions;
- *   <li>mean_fare_cents = round-half-up(sum of base fares / completions), null when none.
+ *   <li>mean_fare_cents = round-half-up(sum of base fares / completions), null when none;
+ *   <li>tips_sum_cents: sum of tips over completions. Null for a window whose accumulator was
+ *       restored from a savepoint taken before the metric existed: it saw only part of the window.
  * </ul>
  *
  * Wait percentiles are exact (nearest-rank over every pickup in the window): a zone-window held at
@@ -38,7 +40,20 @@ public final class ZoneMetrics {
     public int pickups;
     public int[] waitsS = new int[0];
 
+    /**
+     * Left null by the constructor on purpose. Restoring state written before this field existed
+     * creates the object with the no-arg constructor and fills only the old fields, so null marks
+     * an accumulator that missed part of its window; {@link #newAcc} starts at 0.
+     */
+    public Long tipsSumCents;
+
     public Acc() {}
+  }
+
+  public static Acc newAcc() {
+    Acc a = new Acc();
+    a.tipsSumCents = 0L;
+    return a;
   }
 
   public record Row(
@@ -52,7 +67,8 @@ public final class ZoneMetrics {
       long completions,
       Double demandSupplyProxyRatio,
       long fareSumCents,
-      Long meanFareCents) {}
+      Long meanFareCents,
+      Long tipsSumCents) {}
 
   /** Whether the event can change any metric. DriverArrived cannot. */
   public static boolean contributes(TripEvent e) {
@@ -74,6 +90,9 @@ public final class ZoneMetrics {
     } else if (p instanceof TripCompleted c) {
       acc.completions++;
       acc.fareSumCents += c.getBaseFareCents();
+      if (acc.tipsSumCents != null) {
+        acc.tipsSumCents += c.getTipsCents();
+      }
     }
     return acc;
   }
@@ -85,6 +104,8 @@ public final class ZoneMetrics {
     m.completions = a.completions + b.completions;
     m.fareSumCents = a.fareSumCents + b.fareSumCents;
     m.pickups = a.pickups + b.pickups;
+    m.tipsSumCents =
+        a.tipsSumCents == null || b.tipsSumCents == null ? null : a.tipsSumCents + b.tipsSumCents;
     m.waitsS = Arrays.copyOf(a.waitsS, m.pickups);
     System.arraycopy(b.waitsS, 0, m.waitsS, a.pickups, b.pickups);
     return m;
@@ -104,7 +125,8 @@ public final class ZoneMetrics {
         acc.completions,
         acc.completions == 0 ? null : (double) acc.requests / acc.completions,
         acc.fareSumCents,
-        acc.completions == 0 ? null : divideHalfUp(acc.fareSumCents, acc.completions));
+        acc.completions == 0 ? null : divideHalfUp(acc.fareSumCents, acc.completions),
+        acc.tipsSumCents);
   }
 
   /** Nearest-rank percentile: the smallest value with at least p% of values at or below it. */

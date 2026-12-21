@@ -51,7 +51,7 @@ public final class ZoneWindows {
       implements AggregateFunction<TripEvent, ZoneMetrics.Acc, ZoneMetrics.Acc> {
     @Override
     public ZoneMetrics.Acc createAccumulator() {
-      return new ZoneMetrics.Acc();
+      return ZoneMetrics.newAcc();
     }
 
     @Override

@@ -39,7 +39,7 @@ class RedisLatestIT {
   private static ZoneMetrics.Row row(String windowStart, long requests, Long meanFare) {
     Instant ws = Instant.parse(windowStart);
     return new ZoneMetrics.Row(
-        7, ws, ws.plus(ZoneWindows.SIZE), requests, 0, null, null, 1, 1.0, 10, meanFare);
+        7, ws, ws.plus(ZoneWindows.SIZE), requests, 0, null, null, 1, 1.0, 10, meanFare, 0L);
   }
 
   private static String requests() {

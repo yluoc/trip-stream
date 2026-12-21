@@ -2,6 +2,7 @@ package tripstream.flink;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.apache.flink.api.common.functions.OpenContext;
 import org.apache.flink.api.common.functions.RichMapFunction;
@@ -58,6 +59,15 @@ public final class ZoneMetricsJob {
     return c;
   }
 
+  /**
+   * Kafka 4 clients rebootstrap when every broker is unreachable, which drops the cached topic ids.
+   * After a broker restart the first fetch then opens a session by topic name and the next ones
+   * address it by topic id; Redpanda answers that session with no data, forever, rather than
+   * FETCH_SESSION_TOPIC_ID_ERROR. With a single bootstrap address rebootstrapping gains nothing.
+   */
+  static final Map<String, String> CONSUMER_PROPERTIES =
+      Map.of("metadata.recovery.strategy", "none");
+
   static void build(StreamExecutionEnvironment env, JobSettings s) {
     env.enableCheckpointing(s.checkpointInterval().toMillis(), CheckpointingMode.EXACTLY_ONCE);
 
@@ -68,6 +78,7 @@ public final class ZoneMetricsJob {
             .setGroupId(s.groupId())
             .setDeserializer(new IngestDeserializer(s.registryUrl()))
             .setProperty("partition.discovery.interval.ms", "60000");
+    CONSUMER_PROPERTIES.forEach(source::setProperty);
     if (s.bounded()) {
       source
           .setStartingOffsets(OffsetsInitializer.earliest())

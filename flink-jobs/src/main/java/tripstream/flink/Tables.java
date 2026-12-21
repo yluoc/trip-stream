@@ -58,14 +58,16 @@ public final class Tables {
               required(8, "completions", Types.LongType.get()),
               optional(9, "demand_supply_proxy_ratio", Types.DoubleType.get()),
               required(10, "fare_sum_cents", Types.LongType.get()),
-              optional(11, "mean_fare_cents", Types.LongType.get())),
+              optional(11, "mean_fare_cents", Types.LongType.get()),
+              optional(12, "tips_sum_cents", Types.LongType.get())),
           Set.of(1, 2));
 
   private Tables() {}
 
   /**
-   * Creates the namespace and any missing table, and converges table properties on existing tables.
-   * Schema and partition changes are not applied here; they need their own migration.
+   * Creates the namespace and any missing table. On existing tables it converges table properties
+   * and adds optional columns the code has and the table lacks. It never drops, renames or retypes
+   * a column, and partition changes need their own migration.
    */
   public static void ensure(Catalog catalog) {
     if (catalog instanceof SupportsNamespaces ns && !ns.namespaceExists(NAMESPACE)) {
@@ -97,7 +99,7 @@ public final class Tables {
             .withProperties(events)
             .create();
       }
-      converge(catalog.loadTable(id), events);
+      converge(catalog.loadTable(id), events, EVENT_SCHEMA);
     }
 
     Map<String, String> metrics = with(common, TableProperties.UPSERT_ENABLED, "true");
@@ -111,7 +113,7 @@ public final class Tables {
           .withProperties(metrics)
           .create();
     }
-    converge(catalog.loadTable(ZONE_METRICS_5M), metrics);
+    converge(catalog.loadTable(ZONE_METRICS_5M), metrics, ZONE_METRICS_SCHEMA);
   }
 
   private static Map<String, String> with(Map<String, String> base, String key, String value) {
@@ -120,7 +122,23 @@ public final class Tables {
     return m;
   }
 
-  private static void converge(Table table, Map<String, String> wanted) {
+  private static void converge(Table table, Map<String, String> wanted, Schema schema) {
+    org.apache.iceberg.UpdateSchema columns = table.updateSchema();
+    boolean added = false;
+    for (Types.NestedField f : schema.columns()) {
+      if (table.schema().findField(f.name()) == null) {
+        if (f.isRequired()) {
+          throw new IllegalStateException(
+              table.name() + " lacks required column " + f.name() + "; that needs a backfill");
+        }
+        columns.addColumn(f.name(), f.type(), f.doc());
+        added = true;
+      }
+    }
+    if (added) {
+      columns.commit();
+    }
+
     UpdateProperties update = table.updateProperties();
     boolean changed = false;
     for (Map.Entry<String, String> e : wanted.entrySet()) {

@@ -76,7 +76,8 @@ public final class Rows {
       m.completions(),
       m.demandSupplyProxyRatio(),
       m.fareSumCents(),
-      m.meanFareCents()
+      m.meanFareCents(),
+      m.tipsSumCents()
     };
   }
 

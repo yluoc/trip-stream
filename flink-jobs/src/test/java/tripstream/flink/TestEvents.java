@@ -34,8 +34,16 @@ final class TestEvents {
   }
 
   static TripEvent completed(String trip, int zone, String at, long fareCents) {
+    return completed(trip, zone, at, fareCents, 0);
+  }
+
+  static TripEvent completed(String trip, int zone, String at, long fareCents, long tipsCents) {
     return event(
-        trip, "do", zone, at, new TripCompleted(1, 1000, 600, fareCents, 0L, 0L, 0L, 0L, 0L, 0L));
+        trip,
+        "do",
+        zone,
+        at,
+        new TripCompleted(1, 1000, 600, fareCents, 0L, 0L, 0L, 0L, tipsCents, 0L));
   }
 
   private static TripEvent event(String trip, String code, int zone, String at, Object payload) {

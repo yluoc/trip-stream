@@ -1,7 +1,6 @@
 package tripstream.spark;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.TreeMap;
@@ -16,12 +15,10 @@ import tripstream.tables.Tables;
  * Compares the stream's zone_metrics_5m rows for a day (the snapshot before the day's first
  * rebuild) with the rebuild, window by window. A window may differ only where events_late holds an
  * event for it: the stream dropped that event as too late, the rebuild counts it. Counts per
- * category go to dq_results; any unexplained window fails the check.
+ * category go to dq_results; the parity_unexplained warning check alerts on the unexplained ones.
  */
 final class ParityCheck {
   static final String CHECK = "zone_metrics_5m_parity";
-  static final List<String> UNEXPLAINED =
-      List.of("differs_unexplained", "rebuild_only_unexplained", "stream_only_unexplained");
 
   private ParityCheck() {}
 
@@ -29,11 +26,6 @@ final class ParityCheck {
     Map<String, Long> counts = categories(spark, s, day);
     Postgres.writeResults(s, CHECK, day, counts);
     System.out.printf("parity_check day=%s %s%n", day, counts);
-    long unexplained = UNEXPLAINED.stream().mapToLong(c -> counts.getOrDefault(c, 0L)).sum();
-    if (unexplained > 0) {
-      throw new IllegalStateException(
-          unexplained + " windows of " + day + " differ from the stream with no late event");
-    }
   }
 
   static Map<String, Long> categories(SparkSession spark, Settings s, LocalDate day)

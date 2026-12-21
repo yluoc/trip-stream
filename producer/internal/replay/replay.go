@@ -22,6 +22,11 @@ var replayLag = promauto.NewGauge(prometheus.GaugeOpts{
 	Help: "How far the replay position trails the replay clock (wall time × speed). 0 when unpaced.",
 })
 
+var replayClock = promauto.NewGauge(prometheus.GaugeOpts{
+	Name: "tripstream_replay_clock_seconds",
+	Help: "The replay clock as Unix time: event time the replay has reached (wall time × speed when paced, the newest send position when not). Freshness and watermark lag are measured against it.",
+})
+
 // Options. Delays are in event time: a delayed event is sent once the stream
 // reaches event_time + delay, so with Speed > 0 it also arrives that much later in
 // wall time divided by Speed.
@@ -251,6 +256,7 @@ func (r *runner) drainSends(upTo time.Time, all bool) error {
 // first send time and advances Speed seconds per wall second.
 func (r *runner) pace(at time.Time) error {
 	if r.opts.Speed == 0 {
+		setClock(at)
 		return r.ctx.Err()
 	}
 	now := time.Now()
@@ -267,11 +273,15 @@ func (r *runner) pace(at time.Time) error {
 			return r.ctx.Err()
 		case <-t.C:
 		}
+		setClock(at)
 		return nil
 	}
+	setClock(clock)
 	replayLag.Set(clock.Sub(at).Seconds())
 	return r.ctx.Err()
 }
+
+func setClock(t time.Time) { replayClock.Set(float64(t.UnixMilli()) / 1000) }
 
 type eventHeap []events.TripEvent
 

@@ -47,6 +47,7 @@ public final class Rows {
       r.setField(13, c.getAirportFeeCents());
       r.setField(14, c.getTipsCents());
       r.setField(15, c.getDriverPayCents());
+      r.setField(16, c.getSharedRequest());
     }
     return r;
   }

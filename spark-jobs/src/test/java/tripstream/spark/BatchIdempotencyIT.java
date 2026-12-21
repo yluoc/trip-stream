@@ -29,8 +29,8 @@ import tripstream.tables.IcebergMigrate;
 import tripstream.tables.Tables;
 
 /**
- * Every batch job run twice leaves the same data, and its second commit replaces rather than
- * appends: bootstrap of the fixture, then rebuild_day, rollups and the Cassandra publish of its
+ * Every batch job run twice leaves the same data, and its second run replaces rather than adds to
+ * the first: bootstrap of the fixture, then rebuild_day, rollups and the Cassandra publish of its
  * day. Containers are the images docker-compose.yml pins.
  */
 @Tag("integration")
@@ -139,7 +139,7 @@ class BatchIdempotencyIT {
     List<String> events = rows(Tables.EVENTS_RAW);
     Bootstrap.run(spark, List.of(FIXTURE));
     assertThat(rows(Tables.EVENTS_RAW)).isEqualTo(events).hasSize(5759);
-    assertThat(current(Tables.EVENTS_RAW).operation()).isEqualTo("overwrite");
+    assertThat(current(Tables.EVENTS_RAW).operation()).isEqualTo("append");
 
     RebuildDay.run(spark, settings, DAY);
     long firstRebuild = current(Tables.ZONE_METRICS_5M).snapshotId();

@@ -48,7 +48,9 @@ public final class Tables {
           optional(13, "cbd_congestion_fee_cents", Types.LongType.get()),
           optional(14, "airport_fee_cents", Types.LongType.get()),
           optional(15, "tips_cents", Types.LongType.get()),
-          optional(16, "driver_pay_cents", Types.LongType.get()));
+          optional(16, "driver_pay_cents", Types.LongType.get()),
+          // Schema version 2 of trip_event.avsc; added by make iceberg-migrate, null before it.
+          optional(17, "shared_request", Types.BooleanType.get()));
 
   public static final Schema ZONE_METRICS_SCHEMA =
       new Schema(

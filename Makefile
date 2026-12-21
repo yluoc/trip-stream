@@ -12,7 +12,8 @@ RETENTION_MS := 604800000
 SCHEMA ?= /schemas/trip_event.avsc
 
 GO := cd producer && go
-RPK := docker compose exec -T redpanda rpk
+# Overridable so the compatibility test can point it at its own Redpanda container.
+RPK ?= docker compose exec -T redpanda rpk
 month_files = $(foreach m,$(subst $(comma), ,$(MONTHS)),../data/tlc/fhvhv_tripdata_$(m).parquet)
 comma := ,
 
@@ -30,8 +31,8 @@ HOST_ARGS := --jdbc-uri jdbc:postgresql://localhost:5432/iceberg_catalog --s3-en
 
 .PHONY: lint test test-integration tlc-data tlc-lock tlc-report fixture golden \
         up down topic schemas-register schemas-check replay measure-lateness \
-        iceberg-migrate cassandra-migrate pg-migrate run-flink flink-jar spark-jar test-failure \
-        backfill test-airflow bench-batch
+        iceberg-migrate cassandra-migrate pg-migrate run-flink flink-jar spark-jar freshness-jar test-failure \
+        backfill test-airflow bench-batch test-rules
 
 lint: $(VENV)/.installed
 	@out=$$(cd producer && gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
@@ -86,9 +87,11 @@ golden:
 # dev-container mode turns topic auto-create on; topics come from `make topic` only.
 # The jar directory is bind-mounted into Flink; build it first so Docker
 # doesn't create it as root.
-up: flink-jar spark-jar
+up: flink-jar spark-jar freshness-jar
 	docker compose up -d --build --wait
 	$(RPK) cluster config set auto_create_topics_enabled false
+	# Per-group lag series (redpanda_kafka_consumer_group_lag_*) for the lag alert.
+	$(RPK) cluster config set enable_consumer_group_metrics '["group","partition","consumer_lag"]'
 
 down:
 	docker compose down
@@ -143,13 +146,14 @@ cassandra-migrate:
 	done
 
 # The build the failure suite upgrades from through a savepoint: the last
-# release whose savepoints must restore into the current job.
-UPGRADE_FROM ?= fd7489688cab
+# release whose savepoints must restore into the current job, and whose
+# replayer writes the previous event schema.
+UPGRADE_FROM ?= ffd2757
 
 # SCENARIO=<test method> runs one scenario, e.g. SCENARIO=upgradeThroughSavepoint.
 # The failure suite starts docker-compose.yml itself (on the same host ports),
 # so the make-up stack must be down.
-test-failure: flink-jar
+test-failure: flink-jar spark-jar
 	@if [[ -n "$$(docker compose ps -q)" ]]; then echo "stop the compose stack first (make down)"; exit 1; fi
 	./scripts/tlc-data.sh verify 2025-01
 	$(GO) build -o ../flink-jobs/build/replay ./cmd/replay
@@ -157,13 +161,30 @@ test-failure: flink-jar
 	git archive $(UPGRADE_FROM) | tar -x -C flink-jobs/build/upgrade-from
 	cd flink-jobs/build/upgrade-from && ./gradlew -q --no-daemon :flink-jobs:shadowJar
 	cp flink-jobs/build/upgrade-from/flink-jobs/build/libs/flink-jobs-all.jar flink-jobs/build/libs/upgrade-from.jar
+	cd flink-jobs/build/upgrade-from/producer && go build -o ../../replay-upgrade-from ./cmd/replay
+	# Four 5-minute slices of the day, two hours apart, one per phase of the schema upgrade.
+	mkdir -p flink-jobs/build/evolution
+	for h in 06 08 10 12; do \
+	  ($(GO) run ./cmd/fixture -src ../data/tlc/fhvhv_tripdata_2025-01.parquet -max-rows 20000 \
+	    -out ../flink-jobs/build/evolution/$$h.parquet -from 2025-01-15T$$h:00:00 -to 2025-01-15T$$h:05:00) || exit 1; \
+	done
 	$(GRADLE) :flink-jobs:failureTest $(if $(SCENARIO),--tests 'tripstream.flink.FailureSuite.$(SCENARIO)')
+
+# promtool from the compose Prometheus image: config check, then the alert rules' unit tests.
+PROMTOOL := docker compose run --rm --no-deps -w /etc/prometheus \
+  -v ./deploy/prometheus/rules_test.yml:/etc/prometheus/rules_test.yml:ro --entrypoint promtool prometheus
+test-rules:
+	$(PROMTOOL) check config prometheus.yml
+	$(PROMTOOL) test rules rules_test.yml
 
 flink-jar:
 	$(GRADLE) :flink-jobs:shadowJar
 
 spark-jar:
 	$(GRADLE) :spark-jobs:shadowJar
+
+freshness-jar:
+	$(GRADLE) :freshness:shadowJar
 
 # Runs tripstream_daily for UTC days START..END (both inclusive: a scheduled or
 # backfill run's logical date is the day it processes). The scheduler runs tasks

@@ -59,6 +59,7 @@ type TripCompleted struct {
 	AirportFeeCents          int64 `avro:"airport_fee_cents"`
 	TipsCents                int64 `avro:"tips_cents"`
 	DriverPayCents           int64 `avro:"driver_pay_cents"`
+	SharedRequest            *bool `avro:"shared_request"`
 }
 
 func init() {
@@ -107,6 +108,7 @@ func Derive(t tlc.Trip) []TripEvent {
 		AirportFeeCents:          t.Fare.AirportFeeCents,
 		TipsCents:                t.Fare.TipsCents,
 		DriverPayCents:           t.Fare.DriverPayCents,
+		SharedRequest:            t.SharedRequest,
 	}))
 	return out
 }
@@ -151,6 +153,9 @@ func GoldenJSON(e *TripEvent) ([]byte, error) {
 		m["airport_fee_cents"] = p.AirportFeeCents
 		m["tips_cents"] = p.TipsCents
 		m["driver_pay_cents"] = p.DriverPayCents
+		if p.SharedRequest != nil {
+			m["shared_request"] = *p.SharedRequest
+		}
 	}
 	return json.Marshal(m)
 }

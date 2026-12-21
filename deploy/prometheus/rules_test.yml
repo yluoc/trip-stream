@@ -1,0 +1,191 @@
+# promtool test rules (make test-rules): each alert fires on input built for it, not before.
+rule_files: [rules.yml]
+evaluation_interval: 30s
+
+tests:
+  # At 100 records/s: zone-metrics is steady for 10 minutes, then grows (the consumer stopped at
+  # 10m); not firing 9 minutes later, firing 11 minutes later. "rising" grows with traffic but
+  # stays under 3 minutes of ingest.
+  - name: lag growing for 10 minutes fires; a steady, sawtooth or traffic-driven lag doesn't
+    interval: 1m
+    input_series:
+      - series: 'redpanda_kafka_max_offset{redpanda_topic="trip-events",redpanda_partition="0"}'
+        values: '0+6000x30'
+      - series: 'redpanda_kafka_consumer_group_lag_sum{redpanda_group="rising"}'
+        values: '1000+500x30'
+
+      - series: 'redpanda_kafka_consumer_group_lag_sum{redpanda_group="zone-metrics"}'
+        values: '5000x10 10000+5000x20'
+      - series: 'redpanda_kafka_consumer_group_lag_sum{redpanda_group="steady"}'
+        values: '30000x30'
+      - series: 'redpanda_kafka_consumer_group_lag_sum{redpanda_group="sawtooth"}'
+        values: '0 25000 9000 13000 0 25000 25000 9000 0 13000 25000 0 9000 25000 13000 0 25000 9000 13000 0 25000 25000 9000 0 13000 25000 0 9000 25000 13000'
+    alert_rule_test:
+      - eval_time: 19m
+        alertname: TripstreamConsumerLagGrowing
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: TripstreamConsumerLagGrowing
+        exp_alerts:
+          - exp_labels: {priority: page, redpanda_group: zone-metrics}
+            exp_annotations:
+              summary: "Consumer group zone-metrics lag has grown for 10 minutes"
+      - eval_time: 29m
+        alertname: TripstreamConsumerLagGrowing
+        exp_alerts:
+          - exp_labels: {priority: page, redpanda_group: zone-metrics}
+            exp_annotations:
+              summary: "Consumer group zone-metrics lag has grown for 10 minutes"
+
+  - name: checkpoints
+    interval: 1m
+    input_series:
+      - series: 'flink_jobmanager_job_numberOfFailedCheckpoints{job_name="zone_metrics"}'
+        values: '0 0 0 1 1 1 1 1 1 1'
+      - series: 'flink_jobmanager_job_lastCheckpointDuration{job_name="zone_metrics"}'
+        values: '40000x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TripstreamCheckpointFailures
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: TripstreamCheckpointFailures
+        exp_alerts:
+          - exp_labels: {priority: page, job_name: zone_metrics}
+            exp_annotations:
+              summary: "zone_metrics: checkpoints failed in the last 10 minutes"
+      - eval_time: 4m
+        alertname: TripstreamCheckpointSlow
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: TripstreamCheckpointSlow
+        exp_alerts:
+          - exp_labels: {priority: ticket, job_name: zone_metrics}
+            exp_annotations:
+              summary: "zone_metrics: checkpoints have taken over 30 s for 5 minutes"
+
+  # Replay clock at real time (60 s per minute); the watermark and Redis stop at the start.
+  - name: watermark and freshness behind the replay clock
+    interval: 1m
+    input_series:
+      - series: 'tripstream_replay_clock_seconds{job="replay"}'
+        values: '1000000000+60x30'
+      - series: 'flink_taskmanager_job_task_operator_currentInputWatermark{job_name="zone_metrics",operator_name="zone_5m_window",subtask_index="0"}'
+        values: '1000000000000x30'
+      - series: 'flink_taskmanager_job_task_operator_currentInputWatermark{job_name="zone_metrics",operator_name="zone_5m_window",subtask_index="1"}'
+        values: '1000000000000+60000x30'
+      - series: 'tripstream_store_newest_window_end_seconds{store="redis"}'
+        values: '1000000000x30'
+      - series: 'tripstream_store_newest_window_end_seconds{store="iceberg"}'
+        values: '1000000000+60x30'
+    promql_expr_test:
+      - expr: tripstream:store_freshness_seconds
+        eval_time: 10m
+        exp_samples:
+          - labels: 'tripstream:store_freshness_seconds{store="redis"}'
+            value: 600
+          - labels: 'tripstream:store_freshness_seconds{store="iceberg"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: TripstreamWatermarkBehind
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: TripstreamWatermarkBehind
+        exp_alerts:
+          - exp_labels: {priority: page, job_name: zone_metrics}
+            exp_annotations:
+              summary: "zone_metrics: window watermark is over 10 minutes behind the replay clock"
+      - eval_time: 16m
+        alertname: TripstreamServingStoreStale
+        exp_alerts: []
+      - eval_time: 19m
+        alertname: TripstreamServingStoreStale
+        exp_alerts:
+          - exp_labels: {priority: page, store: redis}
+            exp_annotations:
+              summary: "redis: newest window is over 15 minutes behind the replay clock"
+      - eval_time: 30m
+        alertname: TripstreamIcebergStale
+        exp_alerts: []
+
+  - name: iceberg SLO scales with replay speed
+    interval: 1m
+    input_series:
+      # 60x: an hour of event time per minute; Iceberg commits every minute, 65 minutes behind.
+      - series: 'tripstream_replay_clock_seconds{job="replay"}'
+        values: '1000000000+3600x30'
+      - series: 'tripstream_store_newest_window_end_seconds{store="iceberg"}'
+        values: '999996100+3600x10 1000032100x20'
+    promql_expr_test:
+      - expr: tripstream:replay_speed
+        eval_time: 5m
+        exp_samples:
+          - labels: 'tripstream:replay_speed'
+            value: 60
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TripstreamIcebergStale
+        exp_alerts: []
+      # Commits stop after 10m; past 10800 s (900 + 165 s x 60) at 12m; the
+      # alert group sees recorded series one evaluation late, so it fires at 15m.
+      - eval_time: 12m
+        alertname: TripstreamIcebergStale
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: TripstreamIcebergStale
+        exp_alerts:
+          - exp_labels: {priority: page, store: iceberg}
+            exp_annotations:
+              summary: "iceberg: zone_metrics_5m is more than two checkpoints and 15 minutes behind the replay clock"
+
+  - name: no replay running, no freshness
+    interval: 1m
+    input_series:
+      - series: 'tripstream_store_newest_window_end_seconds{store="redis"}'
+        values: '1000000000x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: TripstreamServingStoreStale
+        exp_alerts: []
+
+  - name: data quality
+    interval: 1m
+    input_series:
+      - series: 'tripstream_dq_passed{job="tripstream_dq",check="volume_vs_trailing_weekdays",severity="blocking"}'
+        values: '0x5'
+      - series: 'tripstream_dq_passed{job="tripstream_dq",check="duplicate_event_ids",severity="blocking"}'
+        values: '1x5'
+      - series: 'tripstream_dq_passed{job="tripstream_dq",check="late_share",severity="warning"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TripstreamBlockingDQFailed
+        exp_alerts:
+          - exp_labels:
+              {priority: page, job: tripstream_dq, check: volume_vs_trailing_weekdays, severity: blocking}
+            exp_annotations:
+              summary: "Blocking data-quality check volume_vs_trailing_weekdays failed; the daily rebuild stopped"
+      - eval_time: 1m
+        alertname: TripstreamDQWarning
+        exp_alerts:
+          - exp_labels: {priority: ticket, job: tripstream_dq, check: late_share, severity: warning}
+            exp_annotations:
+              summary: "Data-quality check late_share is outside its threshold"
+
+  # The last success is at Unix time 0 and the test clock starts there.
+  - name: daily DAG deadline
+    interval: 1h
+    input_series:
+      - series: 'tripstream_batch_last_success_timestamp_seconds{job="tripstream_batch",command="maintenance"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: TripstreamDailyLate
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: TripstreamDailyLate
+        exp_alerts:
+          - exp_labels: {priority: ticket}
+            exp_annotations:
+              summary: "tripstream_daily has not finished in 26 hours"

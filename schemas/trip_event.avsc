@@ -24,7 +24,8 @@
         {"name": "cbd_congestion_fee_cents", "type": "long"},
         {"name": "airport_fee_cents", "type": "long"},
         {"name": "tips_cents", "type": "long"},
-        {"name": "driver_pay_cents", "type": "long"}
+        {"name": "driver_pay_cents", "type": "long"},
+        {"name": "shared_request", "type": ["null", "boolean"], "default": null, "doc": "TLC shared_request_flag: the rider asked to share. Added in schema version 2; null in events written before it and where TLC left the flag empty."}
       ]}
     ]}
   ]

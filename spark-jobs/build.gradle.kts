@@ -13,6 +13,8 @@ dependencies {
         testImplementation(it)
     }
     implementation(libs.cassandra.driver)
+    implementation(libs.prometheus.core)
+    implementation(libs.prometheus.pushgateway)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

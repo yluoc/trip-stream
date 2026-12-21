@@ -25,22 +25,25 @@ def edges(dag):
     return {(t.task_id, d) for t in dag.tasks for d in t.downstream_task_ids}
 
 
-def test_daily_is_a_chain_over_the_utc_day(dagbag):
+def test_daily_tasks_over_the_utc_day(dagbag):
     dag = dagbag.dags["tripstream_daily"]
-    order = [
+    chain = [
         "wait_closed",
+        "dq_blocking",
         "rebuild_day",
         "parity_check",
         "rollups",
         "publish_cassandra",
         "maintenance",
     ]
-    assert set(dag.task_ids) == set(order)
-    assert edges(dag) == set(zip(order, order[1:], strict=False))
+    assert set(dag.task_ids) == set(chain) | {"dq_warnings"}
+    assert edges(dag) == set(zip(chain, chain[1:], strict=False)) | {
+        ("parity_check", "dq_warnings")
+    }
     assert dag.catchup and dag.max_active_runs == 1
     assert timetable(dag).summary == "0 0 * * *"
     assert dag.task_dict["wait_closed"].mode == "reschedule"
-    for task_id in order[1:]:
+    for task_id in [*chain[1:], "dq_warnings"]:
         args = dag.task_dict[task_id].application_args
         assert args[0] == task_id.replace("_", "-")
         assert args[1:] == ["--day", "{{ data_interval_start | ds }}"]

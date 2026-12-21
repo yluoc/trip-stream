@@ -66,7 +66,8 @@ class BootstrapGoldenTest {
             "cbd_congestion_fee_cents",
             "airport_fee_cents",
             "tips_cents",
-            "driver_pay_cents")) {
+            "driver_pay_cents",
+            "shared_request")) {
       if (r.getAs(f) != null) {
         m.put(f, r.getAs(f));
       }

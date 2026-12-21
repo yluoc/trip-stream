@@ -213,6 +213,9 @@ services:
       AIRFLOW__API_AUTH__JWT_SECRET: tripstream-local-jwt-secret
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
       AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+      AIRFLOW__METRICS__STATSD_ON: "true"
+      AIRFLOW__METRICS__STATSD_HOST: statsd-exporter
+      AIRFLOW__METRICS__STATSD_PORT: "9125"
       AIRFLOW_CONN_SPARK_DEFAULT: '{"conn_type": "spark", "host": "spark://spark-master", "port": 7077, "extra": {"deploy-mode": "client"}}'
     volumes: &airflow-volumes
       - ./airflow/dags:/opt/airflow/dags:ro
@@ -261,9 +264,98 @@ services:
     volumes: *airflow-volumes
     depends_on: *airflow-depends
 
+  freshness:
+    image: eclipse-temurin:17.0.21_9-jre-noble
+    command: ["java", "-jar", "/app/freshness-all.jar"]
+    ports:
+      - "9465:9465"
+    volumes:
+      - ./freshness/build/libs:/app:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio: {condition: service_healthy}
+      cassandra: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - prometheus:/prometheus
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Alertmanager can't read the URL from the environment; it reads it from a file.
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -n "$$ALERT_WEBHOOK_URL" ]; then
+          printf %s "$$ALERT_WEBHOOK_URL" > /alertmanager/webhook_url
+          cfg=/etc/alertmanager/alertmanager.yml
+        else
+          printf 'route:\n  receiver: none\nreceivers:\n  - name: none\n' > /alertmanager/none.yml
+          cfg=/alertmanager/none.yml
+        fi
+        exec /bin/alertmanager --config.file=$$cfg --storage.path=/alertmanager
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    ports:
+      - "9093:9093"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - alertmanager:/alertmanager
+      - ./deploy/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  # Persisted so the last batch and DQ results survive a restart.
+  pushgateway:
+    image: prom/pushgateway:v1.11.5
+    # /pushgateway is the image's nobody-owned workdir; a fresh volume there inherits that owner.
+    command: ["--persistence.file=/pushgateway/metrics", "--persistence.interval=1m"]
+    ports:
+      - "9091:9091"
+    volumes:
+      - pushgateway:/pushgateway
+
+  statsd-exporter:
+    image: prom/statsd-exporter:v0.31.0
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./deploy/grafana/provisioning/datasources.yml:/etc/grafana/provisioning/datasources/tripstream.yml:ro
+      - ./deploy/grafana/provisioning/dashboards.yml:/etc/grafana/provisioning/dashboards/tripstream.yml:ro
+      - ./deploy/grafana/tripstream.json:/var/lib/grafana/dashboards/tripstream.json:ro
+    depends_on:
+      prometheus: {condition: service_healthy}
+
 volumes:
   redpanda:
   minio:
   postgres:
   cassandra:
   redis:
+  prometheus:
+  alertmanager:
+  pushgateway:
+  grafana:

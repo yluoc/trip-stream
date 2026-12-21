@@ -29,8 +29,9 @@ import tripstream.tables.Tables;
 
 /**
  * Loads TLC months into events_raw at a scale the replayer can't reach: every event of every kept
- * trip, derived as the Go replayer derives them. A file's rows replace whatever an earlier load of
- * the same file wrote (matched by the trip_id prefix, which is the file's hash), in one commit.
+ * trip, derived as the Go replayer derives them. A file's rows replace whatever an earlier load or
+ * replay of the same file wrote (matched by the trip_id prefix, which is the file's hash): a
+ * row-level delete, then an append.
  */
 final class Bootstrap {
   /** The columns read, in {@link Tlc.Raw} order, with the Parquet types the Go reader checks. */
@@ -53,7 +54,8 @@ final class Bootstrap {
           Map.entry("airport_fee", DataTypes.DoubleType),
           Map.entry("tips", DataTypes.DoubleType),
           Map.entry("driver_pay", DataTypes.DoubleType),
-          Map.entry("cbd_congestion_fee", DataTypes.DoubleType));
+          Map.entry("cbd_congestion_fee", DataTypes.DoubleType),
+          Map.entry("shared_request_flag", DataTypes.StringType));
 
   private Bootstrap() {}
 
@@ -64,12 +66,17 @@ final class Bootstrap {
       String sha = sha256(file);
       String prefix = sha.substring(0, 12) + "-";
       long rows = spark.read().parquet(file.toString()).count();
+      // Not overwrite-by-filter (one commit): Iceberg applies it only by dropping whole data
+      // files, and refuses files that mix this file's rows with others', which streamed files
+      // and days compacted across a month boundary do. DELETE drops whole files where it can and
+      // rewrites the rest; a crash between the two commits is repaired by running again.
+      spark.sql("DELETE FROM " + table + " WHERE trip_id LIKE '" + prefix + "%'");
       events(spark, file.toString(), sha)
           .writeTo(table)
           // Cluster by day and the table's sort order instead of one file per task and day.
           .option("distribution-mode", "hash")
           .option("snapshot-property.tripstream.bootstrap-file", file.getFileName() + "@" + sha)
-          .overwrite(col("trip_id").startsWith(prefix));
+          .append();
       Snapshot snap = Spark3Util.loadIcebergTable(spark, table).currentSnapshot();
       long trips =
           spark
@@ -132,7 +139,8 @@ final class Bootstrap {
         r.getAs(14),
         r.getAs(15),
         r.getAs(16),
-        r.getAs(17));
+        r.getAs(17),
+        r.getAs(18));
   }
 
   /** Fails on a TLC format change instead of converting silently, as the Go reader does. */

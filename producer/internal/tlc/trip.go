@@ -39,6 +39,8 @@ type Trip struct {
 	DistanceM   int32
 	TripTimeS   int32
 	Fare        Fare
+	// SharedRequest is nil when TLC left shared_request_flag empty or not Y/N.
+	SharedRequest *bool
 }
 
 type Fare struct {
@@ -100,6 +102,7 @@ type rawRow struct {
 	Tips          *float64 `parquet:"tips"`
 	DriverPay     *float64 `parquet:"driver_pay"`
 	CBDCongestion *float64 `parquet:"cbd_congestion_fee"`
+	SharedRequest *string  `parquet:"shared_request_flag"`
 }
 
 // clean maps a raw row to a Trip, or returns the first rule it breaks.
@@ -156,6 +159,7 @@ func clean(r *rawRow) (Trip, Reason) {
 	if t.Fare.BasePassengerCents < minFareCents || t.Fare.BasePassengerCents > maxFareCents {
 		return Trip{}, FareOutOfRange
 	}
+	t.SharedRequest = yesNo(r.SharedRequest)
 	if r.OnScene != nil {
 		on := LocalToUTC(*r.OnScene)
 		if !on.Before(t.RequestTime) && !on.After(t.PickupTime) {
@@ -163,6 +167,14 @@ func clean(r *rawRow) (Trip, Reason) {
 		}
 	}
 	return t, Kept
+}
+
+func yesNo(s *string) *bool {
+	if s == nil || (*s != "Y" && *s != "N") {
+		return nil
+	}
+	b := *s == "Y"
+	return &b
 }
 
 func validZone(z int32) bool { return z >= 1 && z <= maxZoneID }

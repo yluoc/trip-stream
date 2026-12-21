@@ -54,10 +54,17 @@ with DAG(
         poke_interval=timedelta(minutes=10),
         timeout=timedelta(days=2),
     )
-    (
+    # dq_blocking fails the run before anything is rebuilt; dq_warnings only records and
+    # alerts, so nothing waits on it.
+    parity = (
         wait_closed
+        >> spark_task("dq-blocking", "--day", DAY, retries=0)
         >> spark_task("rebuild-day", "--day", DAY)
-        >> spark_task("parity-check", "--day", DAY, retries=0)
+        >> spark_task("parity-check", "--day", DAY)
+    )
+    parity >> spark_task("dq-warnings", "--day", DAY)
+    (
+        parity
         >> spark_task("rollups", "--day", DAY)
         >> spark_task("publish-cassandra", "--day", DAY)
         >> spark_task("maintenance", "--day", DAY)

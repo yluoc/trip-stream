@@ -56,16 +56,6 @@ final class Invariants {
 
   /** Violations, empty when the invariant holds. */
   static List<String> check(List<TopicEvents.Polled> topic, Stores s) throws Exception {
-    return check(topic, s, Map.of());
-  }
-
-  /**
-   * As {@link #check(List, Stores)}, but a column in {@code addedAt} may be null in windows that
-   * start at or before its instant: they existed before the job that computes the column took over,
-   * and their accumulators missed part of the window. Everywhere else it must match exactly.
-   */
-  static List<String> check(List<TopicEvents.Polled> topic, Stores s, Map<String, Instant> addedAt)
-      throws Exception {
     List<String> v = new ArrayList<>();
     Set<String> late = ReferenceZoneMetrics.tooLate(topic);
     Set<String> distinct =
@@ -85,13 +75,6 @@ final class Invariants {
     Map<Key, Map<String, Object>> expected = new TreeMap<>();
     for (ZoneMetrics.Row r : ReferenceZoneMetrics.expected(topic)) {
       Map<String, Object> m = fromReference(r);
-      Map<String, Object> got = iceberg.get(key(m));
-      addedAt.forEach(
-          (col, at) -> {
-            if (got != null && got.get(col) == null && !r.windowStart().isAfter(at)) {
-              m.put(col, null);
-            }
-          });
       expected.put(key(m), m);
     }
     compare("zone_metrics_5m vs reference", iceberg, expected, v);

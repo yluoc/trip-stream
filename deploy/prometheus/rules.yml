@@ -1,0 +1,111 @@
+# Metric names come from the running stack (make up, a replay): Flink's Prometheus reporter,
+# Redpanda's /public_metrics, the replayer, the freshness exporter and the Pushgateway.
+# Unit tests: rules_test.yml (make test-rules). Times in the stream are replay (event) time, so
+# a threshold is an event-time budget plus wall-time delays scaled by the replay's speed: the
+# clock and what it is compared with are sampled up to a scrape and an evaluation (30 s) apart,
+# which at 120x is an hour of event time.
+groups:
+  - name: tripstream-recording
+    rules:
+      - record: tripstream:consumer_lag
+        expr: sum by (redpanda_group) (redpanda_kafka_consumer_group_lag_sum)
+      # Lag as seconds of the current ingest rate.
+      - record: tripstream:consumer_lag_seconds
+        expr: >
+          tripstream:consumer_lag
+          / scalar(sum(rate(redpanda_kafka_max_offset{redpanda_topic="trip-events"}[2m])))
+      # Event time the replay has reached; absent (and everything derived NaN) when no replay runs.
+      - record: tripstream:replay_clock_seconds
+        expr: max(tripstream_replay_clock_seconds)
+      # Event seconds per wall second: the replay's speed, measured rather than configured.
+      - record: tripstream:replay_speed
+        expr: clamp_min(max(deriv(tripstream_replay_clock_seconds[2m])), 1)
+      # How far each serving store's newest window ends behind the replay clock.
+      - record: tripstream:store_freshness_seconds
+        expr: scalar(tripstream:replay_clock_seconds) - tripstream_store_newest_window_end_seconds
+      # The window operator's watermark (its slowest subtask) behind the replay clock.
+      - record: tripstream:watermark_lag_seconds
+        expr: >
+          scalar(tripstream:replay_clock_seconds)
+          - min by (job_name) (flink_taskmanager_job_task_operator_currentInputWatermark{operator_name="zone_5m_window"}) / 1000
+
+  - name: tripstream-alerts
+    rules:
+      # Offsets commit on checkpoints and Redpanda samples lag about once a minute, so healthy lag
+      # is a sawtooth between 0 and a checkpoint interval's worth of records. Growing: every lag
+      # in the last 4 minutes is above every lag 6-10 minutes ago (the gap keeps one stale sample
+      # from straddling both windows); true 4-5 minutes into growth, so held 6 more minutes
+      # for 10. Lag also rises with traffic while the job keeps up, so it must also be past three
+      # checkpoint intervals (60 s each) of ingest.
+      - alert: TripstreamConsumerLagGrowing
+        expr: >
+          min_over_time(tripstream:consumer_lag[4m]) > max_over_time(tripstream:consumer_lag[4m] offset 6m)
+          and tripstream:consumer_lag_seconds > 180
+        for: 6m
+        labels: {priority: page}
+        annotations:
+          summary: "Consumer group {{ $labels.redpanda_group }} lag has grown for 10 minutes"
+
+      - alert: TripstreamCheckpointFailures
+        expr: increase(flink_jobmanager_job_numberOfFailedCheckpoints[10m]) > 0
+        labels: {priority: page}
+        annotations:
+          summary: "{{ $labels.job_name }}: checkpoints failed in the last 10 minutes"
+
+      # Checkpoints run every 10 s and normally take under 2 s; 30 s means sinks or state are stalling.
+      - alert: TripstreamCheckpointSlow
+        expr: flink_jobmanager_job_lastCheckpointDuration > 30000
+        for: 5m
+        labels: {priority: ticket}
+        annotations:
+          summary: "{{ $labels.job_name }}: checkpoints have taken over 30 s for 5 minutes"
+
+      # The watermark trails the newest event by the 60 s out-of-orderness bound plus processing
+      # delay; 10 minutes of event time behind the replay clock means it stopped advancing.
+      - alert: TripstreamWatermarkBehind
+        expr: tripstream:watermark_lag_seconds > 600 + 30 * scalar(tripstream:replay_speed)
+        for: 5m
+        labels: {priority: page}
+        annotations:
+          summary: "{{ $labels.job_name }}: window watermark is over 10 minutes behind the replay clock"
+
+      # A window reaches Redis and Cassandra about a minute after it ends (watermark) and settles
+      # 3 minutes later (allowed lateness). Wall time: the exporter's 15 s probe interval as well.
+      - alert: TripstreamServingStoreStale
+        expr: >
+          tripstream:store_freshness_seconds{store=~"redis|cassandra"}
+          > 900 + 45 * scalar(tripstream:replay_speed)
+        for: 2m
+        labels: {priority: page}
+        annotations:
+          summary: "{{ $labels.store }}: newest window is over 15 minutes behind the replay clock"
+
+      # Iceberg commits once per checkpoint, every 60 s of wall time (an hour of event time at
+      # 60x), so its wall budget adds two checkpoints.
+      - alert: TripstreamIcebergStale
+        expr: >
+          tripstream:store_freshness_seconds{store="iceberg"}
+          > 900 + (2 * 60 + 45) * scalar(tripstream:replay_speed)
+        for: 2m
+        labels: {priority: page}
+        annotations:
+          summary: "iceberg: zone_metrics_5m is more than two checkpoints and 15 minutes behind the replay clock"
+
+      - alert: TripstreamBlockingDQFailed
+        expr: tripstream_dq_passed{severity="blocking"} == 0
+        labels: {priority: page}
+        annotations:
+          summary: "Blocking data-quality check {{ $labels.check }} failed; the daily rebuild stopped"
+
+      - alert: TripstreamDQWarning
+        expr: tripstream_dq_passed{severity="warning"} == 0
+        labels: {priority: ticket}
+        annotations:
+          summary: "Data-quality check {{ $labels.check }} is outside its threshold"
+
+      # tripstream_daily ends with maintenance; a daily schedule plus 2 hours of grace.
+      - alert: TripstreamDailyLate
+        expr: time() - max(tripstream_batch_last_success_timestamp_seconds{command="maintenance"}) > 26 * 3600
+        labels: {priority: ticket}
+        annotations:
+          summary: "tripstream_daily has not finished in 26 hours"

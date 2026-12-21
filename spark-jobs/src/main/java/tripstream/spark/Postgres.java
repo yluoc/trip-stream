@@ -54,6 +54,35 @@ final class Postgres {
     }
   }
 
+  /** Replaces each check's result row for the day (postgres/migrations/002_dq_checks.sql). */
+  static void writeChecks(Settings s, LocalDate day, java.util.List<DataQuality.Result> results)
+      throws SQLException {
+    try (Connection c = connect(s)) {
+      c.setAutoCommit(false);
+      try (PreparedStatement del =
+              c.prepareStatement("DELETE FROM dq_results WHERE check_name = ? AND day = ?");
+          PreparedStatement ins =
+              c.prepareStatement(
+                  "INSERT INTO dq_results (check_name, day, category, count, severity, value,"
+                      + " threshold, passed) VALUES (?, ?, 'result', ?, ?, ?, ?, ?)")) {
+        for (DataQuality.Result r : results) {
+          del.setString(1, r.check().name());
+          del.setObject(2, day);
+          del.executeUpdate();
+          ins.setString(1, r.check().name());
+          ins.setObject(2, day);
+          ins.setLong(3, r.rows());
+          ins.setString(4, r.check().severity().name().toLowerCase());
+          ins.setObject(5, r.value(), Types.DOUBLE);
+          ins.setObject(6, r.check().threshold(), Types.DOUBLE);
+          ins.setBoolean(7, r.passed());
+          ins.executeUpdate();
+        }
+      }
+      c.commit();
+    }
+  }
+
   /** Replaces the check's counts for the day, in one transaction. */
   static void writeResults(Settings s, String check, LocalDate day, Map<String, Long> counts)
       throws SQLException {

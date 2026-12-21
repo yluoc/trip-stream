@@ -11,7 +11,8 @@ record Settings(
     String cassandraDatacenter,
     String postgresUrl,
     String postgresUser,
-    String postgresPassword)
+    String postgresPassword,
+    String pushgateway)
     implements Serializable {
 
   static Settings from(Map<String, String> o) {
@@ -21,6 +22,7 @@ record Settings(
         o.getOrDefault("cassandra-datacenter", "datacenter1"),
         o.getOrDefault("postgres-url", "jdbc:postgresql://postgres:5432/tripstream"),
         o.getOrDefault("jdbc-user", "tripstream"),
-        o.getOrDefault("jdbc-password", "tripstream"));
+        o.getOrDefault("jdbc-password", "tripstream"),
+        o.getOrDefault("pushgateway", "pushgateway:9091"));
   }
 }

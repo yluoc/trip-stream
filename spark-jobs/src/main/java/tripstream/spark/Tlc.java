@@ -45,7 +45,8 @@ final class Tlc {
       Double airportFee,
       Double tips,
       Double driverPay,
-      Double cbdCongestion) {}
+      Double cbdCongestion,
+      String sharedRequestFlag) {}
 
   /** A kept trip; onScene is null when unknown or outside [request, pickup]. */
   record Trip(
@@ -64,7 +65,8 @@ final class Tlc {
       long airportFeeCents,
       long tipsCents,
       long driverPayCents,
-      long cbdCongestionFeeCents) {}
+      long cbdCongestionFeeCents,
+      Boolean sharedRequest) {}
 
   private Tlc() {}
 
@@ -134,7 +136,13 @@ final class Tlc {
         centsOrZero(r.airportFee()),
         centsOrZero(r.tips()),
         centsOrZero(r.driverPay()),
-        centsOrZero(r.cbdCongestion()));
+        centsOrZero(r.cbdCongestion()),
+        yesNo(r.sharedRequestFlag()));
+  }
+
+  /** Y or N; anything else, including null, is unknown (as tlc.yesNo). */
+  static Boolean yesNo(String flag) {
+    return "Y".equals(flag) ? Boolean.TRUE : "N".equals(flag) ? Boolean.FALSE : null;
   }
 
   /**
@@ -170,7 +178,8 @@ final class Tlc {
         done == null ? null : done.cbdCongestionFeeCents(),
         done == null ? null : done.airportFeeCents(),
         done == null ? null : done.tipsCents(),
-        done == null ? null : done.driverPayCents());
+        done == null ? null : done.driverPayCents(),
+        done == null ? null : done.sharedRequest());
   }
 
   /**

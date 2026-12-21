@@ -18,7 +18,7 @@ final class Fixtures {
   }
 
   static Row requested(String id, String at, int zone) {
-    return RowFactory.create(
+    return eventRow(
         id + "/req",
         id,
         "TripRequested",
@@ -38,7 +38,7 @@ final class Fixtures {
   }
 
   static Row arrived(String id, String at, int zone) {
-    return RowFactory.create(
+    return eventRow(
         id + "/arr",
         id,
         "DriverArrived",
@@ -58,7 +58,7 @@ final class Fixtures {
   }
 
   static Row started(String id, String at, int zone, String requestedAt) {
-    return RowFactory.create(
+    return eventRow(
         id + "/pu",
         id,
         "TripStarted",
@@ -78,7 +78,7 @@ final class Fixtures {
   }
 
   static Row completed(String id, String at, int zone, long fareCents, long tipsCents) {
-    return RowFactory.create(
+    return eventRow(
         id + "/do",
         id,
         "TripCompleted",
@@ -95,6 +95,11 @@ final class Fixtures {
         0L,
         tipsCents,
         900L);
+  }
+
+  /** Columns the builders leave out (those added later, e.g. shared_request) are null. */
+  static Row eventRow(Object... values) {
+    return RowFactory.create(java.util.Arrays.copyOf(values, Tables.EVENT_SCHEMA.columns().size()));
   }
 
   static Dataset<Row> events(SparkSession spark, List<Row> rows) {

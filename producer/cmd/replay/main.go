@@ -40,7 +40,7 @@ func run(args []string, stdout io.Writer) error {
 		dryRun      = fs.Bool("dry-run", false, "derive and count events without Kafka")
 		defaultDis  = fs.Bool("default-disorder", false, "use replay.DefaultDisorder; overrides the individual disorder flags")
 		day         = fs.String("day", "", "replay only trips requested on this UTC day (YYYY-MM-DD)")
-		metricsAddr = fs.String("metrics-addr", ":9464", "Prometheus /metrics listen address; empty disables")
+		metricsAddr = fs.String("metrics-addr", ":9464", "Prometheus /metrics listen address (IPv4); empty disables")
 	)
 	fs.StringVar(&cfg.brokers, "brokers", "localhost:19092", "comma-separated Kafka seed brokers")
 	fs.StringVar(&cfg.registry, "registry", "http://localhost:18081", "schema registry URL")
@@ -85,7 +85,9 @@ func run(args []string, stdout io.Writer) error {
 	defer stop()
 
 	if *metricsAddr != "" {
-		ln, err := net.Listen("tcp", *metricsAddr)
+		// tcp4: Go's "tcp" opens a dual-stack socket, and Docker Desktop forwards a WSL
+		// listener to containers (Prometheus) only when it is an IPv4 socket.
+		ln, err := net.Listen("tcp4", *metricsAddr)
 		if err != nil {
 			return err
 		}

@@ -53,6 +53,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: make test-integration
 
+  alert-rules:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test-rules
+
   schema-compat:
     runs-on: ubuntu-24.04
     steps:

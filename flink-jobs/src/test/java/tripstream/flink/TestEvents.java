@@ -43,7 +43,7 @@ final class TestEvents {
         "do",
         zone,
         at,
-        new TripCompleted(1, 1000, 600, fareCents, 0L, 0L, 0L, 0L, tipsCents, 0L));
+        new TripCompleted(1, 1000, 600, fareCents, 0L, 0L, 0L, 0L, tipsCents, 0L, null));
   }
 
   private static TripEvent event(String trip, String code, int zone, String at, Object payload) {
@@ -88,7 +88,8 @@ final class TestEvents {
                   n.get("cbd_congestion_fee_cents").asLong(),
                   n.get("airport_fee_cents").asLong(),
                   n.get("tips_cents").asLong(),
-                  n.get("driver_pay_cents").asLong());
+                  n.get("driver_pay_cents").asLong(),
+                  n.has("shared_request") ? n.get("shared_request").asBoolean() : null);
           default -> throw new IllegalArgumentException(line);
         };
     return TripEvent.newBuilder()

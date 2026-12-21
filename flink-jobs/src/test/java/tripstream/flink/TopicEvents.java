@@ -67,9 +67,11 @@ final class TopicEvents {
         .toList();
   }
 
-  /** Registers schemas/trip_event.avsc under trip-events-value; returns its schema id. */
-  static int register(String registryUrl) throws Exception {
-    String schema = Files.readString(Path.of("../schemas/trip_event.avsc"));
+  static final Path SCHEMA = Path.of("../schemas/trip_event.avsc");
+
+  /** Registers {@code schemaFile} under trip-events-value; returns its schema id. */
+  static int register(String registryUrl, Path schemaFile) throws Exception {
+    String schema = Files.readString(schemaFile);
     String body = "{\"schema\":" + JSON.writeValueAsString(schema) + "}";
     HttpResponse<String> r =
         HttpClient.newHttpClient()
@@ -87,7 +89,7 @@ final class TopicEvents {
   /** Sends events in list order, keyed by trip_id and registry-encoded, as the replayer does. */
   static void produce(String bootstrap, String registryUrl, String topic, List<TripEvent> events)
       throws Exception {
-    int schemaId = register(registryUrl);
+    int schemaId = register(registryUrl, SCHEMA);
     Properties p = new Properties();
     p.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
     p.put(ProducerConfig.ACKS_CONFIG, "all");

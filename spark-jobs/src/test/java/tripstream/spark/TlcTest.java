@@ -66,7 +66,8 @@ class TlcTest {
         null,
         3.0,
         15.71,
-        null);
+        null,
+        "N");
   }
 
   @Test
@@ -80,6 +81,9 @@ class TlcTest {
     assertThat(t.baseFareCents()).isEqualTo(1821);
     assertThat(t.tipsCents()).isEqualTo(300);
     assertThat(t.driverPayCents()).isEqualTo(1571);
+    assertThat(t.sharedRequest()).isFalse();
+    assertThat(Tlc.clean(with(set(18, "Y")), "x").sharedRequest()).isTrue();
+    assertThat(Tlc.clean(with(set(18, " ")), "x").sharedRequest()).isNull();
     assertThat(Tlc.events(t))
         .extracting(r -> r.getString(2))
         .containsExactly("TripRequested", "DriverArrived", "TripStarted", "TripCompleted");
@@ -90,7 +94,8 @@ class TlcTest {
     Object[] v = {
       g.license(), g.request(), g.onScene(), g.pickup(), g.dropoff(), g.puLocationId(),
       g.doLocationId(), g.tripMiles(), g.tripTime(), g.baseFare(), g.tolls(), g.bcf(),
-      g.salesTax(), g.congestion(), g.airportFee(), g.tips(), g.driverPay(), g.cbdCongestion()
+      g.salesTax(), g.congestion(), g.airportFee(), g.tips(), g.driverPay(), g.cbdCongestion(),
+      g.sharedRequestFlag()
     };
     v = f.apply(v);
     return new Tlc.Raw(
@@ -111,7 +116,8 @@ class TlcTest {
         (Double) v[14],
         (Double) v[15],
         (Double) v[16],
-        (Double) v[17]);
+        (Double) v[17],
+        (String) v[18]);
   }
 
   private static UnaryOperator<Object[]> set(int i, Object value) {

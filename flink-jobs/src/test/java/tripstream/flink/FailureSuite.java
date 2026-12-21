@@ -54,6 +54,7 @@ import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.ComposeContainer;
 import org.testcontainers.containers.ContainerState;
 import org.testcontainers.containers.wait.strategy.Wait;
+import tripstream.events.TripCompleted;
 import tripstream.tables.Catalogs;
 import tripstream.tables.IcebergMigrate;
 import tripstream.tables.Tables;
@@ -78,6 +79,16 @@ class FailureSuite {
   /** Built by make test-failure from UPGRADE_FROM; build/libs is /jobs in the Flink containers. */
   private static final Path OLD_JOB_JAR = Path.of("build/libs/upgrade-from.jar");
 
+  /** The UPGRADE_FROM replayer and the event schema it writes. */
+  private static final Path OLD_REPLAY = Path.of("build/replay-upgrade-from");
+
+  private static final Path OLD_SCHEMA = Path.of("build/upgrade-from/schemas/trip_event.avsc");
+
+  /** Slices of DAY cut by make test-failure, named by their local start hour. */
+  private static final Path EVOLUTION = Path.of("build/evolution");
+
+  private static final Path SPARK_JAR = Path.of("../spark-jobs/build/libs/spark-jobs-all.jar");
+
   private static final Path RESULTS = Path.of("../bench/results/failure.txt");
   private static final String BOOTSTRAP = "localhost:19092";
   private static final String REGISTRY = "http://localhost:18081";
@@ -101,6 +112,9 @@ class FailureSuite {
     assertThat(MONTH).as("make tlc-data MONTHS=2025-01").exists();
     assertThat(REPLAY).as("make test-failure builds the replayer").exists();
     assertThat(OLD_JOB_JAR).as("make test-failure builds the UPGRADE_FROM jar").exists();
+    assertThat(OLD_REPLAY).as("make test-failure builds the UPGRADE_FROM replayer").exists();
+    assertThat(EVOLUTION.resolve("12.parquet")).as("make test-failure cuts the slices").exists();
+    assertThat(SPARK_JAR).as("make spark-jar").exists();
     // Regression: from the job jar, the JDBC driver broke every later job on the TaskManager
     // ("No suitable driver"), and Hadoop's and the AWS SDK's static threads pinned each job's
     // classes until metaspace ran out after four submissions. They live in docker/flink.
@@ -118,11 +132,13 @@ class FailureSuite {
           .as("library that belongs in the image's lib/")
           .isEmpty();
     }
-    // The streaming stack only; Spark and Airflow are not under test here.
+    // The streaming stack, and spark-master only as a place to run the bootstrap job in local
+    // mode; Airflow is not under test here.
     stack =
         new ComposeContainer(new File("../docker-compose.yml"))
             .withServices(
-                Stream.concat(SERVICES.stream(), Stream.of("taskmanager")).toArray(String[]::new))
+                Stream.concat(SERVICES.stream(), Stream.of("taskmanager", "spark-master"))
+                    .toArray(String[]::new))
             .withBuild(true);
     for (String s : SERVICES) {
       stack.waitingFor(s, Wait.forHealthcheck().withStartupTimeout(Duration.ofMinutes(5)));
@@ -140,7 +156,7 @@ class FailureSuite {
     try (CqlSession s = cassandra(false)) {
       CassandraMigrations.apply(s, CassandraMigrations.DIR);
     }
-    TopicEvents.register(REGISTRY);
+    TopicEvents.register(REGISTRY, TopicEvents.SCHEMA);
   }
 
   @AfterAll
@@ -168,7 +184,9 @@ class FailureSuite {
   @AfterEach
   void stopLeftovers() throws Exception {
     if (current != null) {
-      current.replay.destroyForcibly();
+      if (current.replay != null) {
+        current.replay.destroyForcibly();
+      }
       current.sampler.shutdownNow();
       current.admin.close();
       current = null;
@@ -287,37 +305,121 @@ class FailureSuite {
   }
 
   /**
-   * Upgrades the job through a savepoint to a build that adds a metric, tips_sum_cents, to every
-   * store, following DESIGN.md: with the previous build (UPGRADE_FROM) running against tables at
-   * its schema, migrate Iceberg and Cassandra, and the old job must keep running; then stop with a
-   * savepoint and start the new job from it. Window, dedupe and per-partition state, offsets and
-   * in-flight async rows must all restore. Windows open at the upgrade may have a null
-   * tips_sum_cents (their accumulators missed part of the window); later windows must be exact.
+   * The schema-evolution procedure in DESIGN.md, through a savepoint upgrade from the previous
+   * release (UPGRADE_FROM), which predates TripCompleted.shared_request. Four slices of the day are
+   * replayed, alternating the old and new replayers: A (old events, old job), B (new events, old
+   * job, which must keep running and drop the field), then events_raw gains the column by migration
+   * while the old job runs, the job is stopped with a savepoint and the new one started from it, C
+   * (old events, new job: null) and D (new events, new job: set). Then the bootstrap job backfills
+   * A's history from its file, and A's completions must carry the flag.
    */
   @Test
   @Order(5)
-  void upgradeThroughSavepoint() throws Exception {
-    Run run = Run.begin("upgrade", 360, "/jobs/upgrade-from.jar", "tips_sum_cents");
-    sleep(Duration.ofSeconds(60));
-    IcebergMigrate.run(catalog);
-    try (CqlSession s = cassandra(false)) {
-      CassandraMigrations.apply(s, CassandraMigrations.DIR);
-    }
-    sleep(Duration.ofSeconds(20));
+  void schemaEvolutionThroughSavepoint() throws Exception {
+    Run run = Run.begin("schema-evolution", "/jobs/upgrade-from.jar", "shared_request");
+    TopicEvents.register(REGISTRY, OLD_SCHEMA);
+    List<Map<Integer, Long>> phaseEnds = new ArrayList<>();
+    run.replay(OLD_REPLAY, OLD_SCHEMA, EVOLUTION.resolve("06.parquet"));
+    phaseEnds.add(endOffsets(run.topic));
+    run.replay(REPLAY, TopicEvents.SCHEMA, EVOLUTION.resolve("08.parquet"));
+    phaseEnds.add(endOffsets(run.topic));
+    await("old job caught up with new events", Duration.ofMinutes(5), () -> run.lag.get() == 0);
     awaitState(run.jobId, "RUNNING");
 
+    IcebergMigrate.run(catalog);
+    sleep(CHECKPOINT_INTERVAL.multipliedBy(2));
+    awaitState(run.jobId, "RUNNING");
     Instant stopped = Instant.now();
     String out = exec("flink", "stop", "--savepointPath", "s3://flink/savepoints", run.jobId);
     Matcher m = Pattern.compile("Savepoint completed\\. Path: (\\S+)").matcher(out);
     assertThat(m.find()).as(out).isTrue();
     awaitState(run.jobId, "FINISHED");
-    run.readableAtUpgrade = endOffsets(run.topic);
-    run.addedColumn = "tips_sum_cents";
-
     run.jobId = submit("/jobs/flink-jobs-all.jar", m.group(1), run.jobArgs);
     awaitState(run.jobId, "RUNNING");
     run.recoveries.add(Duration.between(stopped, run.checkpointTriggeredAfter(Instant.now())));
-    run.finish("upgrade through a savepoint from the UPGRADE_FROM build, stores migrated first");
+
+    run.replay(OLD_REPLAY, OLD_SCHEMA, EVOLUTION.resolve("10.parquet"));
+    phaseEnds.add(endOffsets(run.topic));
+    run.replay(REPLAY, TopicEvents.SCHEMA, EVOLUTION.resolve("12.parquet"));
+    phaseEnds.add(endOffsets(run.topic));
+    List<TopicEvents.Polled> sent =
+        run.finish("old and new events across a savepoint upgrade that adds shared_request");
+
+    // Phase of each completion, by the end offsets after each phase's replay.
+    Map<String, Integer> phaseOf = new java.util.HashMap<>();
+    for (TopicEvents.Polled p : sent) {
+      if (p.event().getPayload() instanceof TripCompleted) {
+        int phase = 0;
+        while (p.offset() >= phaseEnds.get(phase).get(p.partition())) {
+          phase++;
+        }
+        phaseOf.put(p.event().getEventId(), phase);
+      }
+    }
+    Map<String, Boolean> flags = sharedRequest();
+    int[] set = new int[4];
+    int[] total = new int[4];
+    flags.forEach(
+        (id, flag) -> {
+          int phase = phaseOf.get(id);
+          total[phase]++;
+          set[phase] += flag == null ? 0 : 1;
+        });
+    assertThat(total).as("completions in events_raw per phase").doesNotContain(0);
+    assertThat(set).as("shared_request set, per phase A-D").containsExactly(0, 0, 0, total[3]);
+    assertThat(flags.values()).as("some shared rides").contains(true);
+
+    bootstrap(EVOLUTION.resolve("06.parquet"));
+    Map<String, Boolean> backfilled = sharedRequest();
+    phaseOf.forEach(
+        (id, phase) -> {
+          if (phase == 0 && backfilled.containsKey(id)) {
+            assertThat(backfilled.get(id)).as("backfilled shared_request of " + id).isNotNull();
+          }
+        });
+    assertThat(backfilled.keySet()).as("bootstrap replaced A's rows").containsAll(flags.keySet());
+  }
+
+  /** shared_request of every TripCompleted in events_raw, by event_id. */
+  private static Map<String, Boolean> sharedRequest() throws Exception {
+    Map<String, Boolean> out = new java.util.HashMap<>();
+    var table = Catalogs.load(catalog).loadTable(Tables.EVENTS_RAW);
+    table.refresh();
+    try (var rows =
+        org.apache.iceberg.data.IcebergGenerics.read(table)
+            .where(org.apache.iceberg.expressions.Expressions.equal("event_type", "TripCompleted"))
+            .select("event_id", "shared_request")
+            .build()) {
+      for (var r : rows) {
+        out.put((String) r.getField("event_id"), (Boolean) r.getField("shared_request"));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Runs the Spark bootstrap job on {@code file}, in local mode inside the spark-master container.
+   */
+  private static void bootstrap(Path file) throws Exception {
+    ContainerState spark = state("spark-master");
+    spark.copyFileToContainer(
+        org.testcontainers.utility.MountableFile.forHostPath(SPARK_JAR), "/tmp/spark-jobs-all.jar");
+    spark.copyFileToContainer(
+        org.testcontainers.utility.MountableFile.forHostPath(file), "/tmp/" + file.getFileName());
+    var r =
+        spark.execInContainer(
+            "/opt/spark/bin/spark-submit",
+            "--master",
+            "local[2]",
+            "--driver-memory",
+            "2g",
+            "--class",
+            "tripstream.spark.Main",
+            "/tmp/spark-jobs-all.jar",
+            "bootstrap",
+            "--files",
+            "/tmp/" + file.getFileName());
+    assertThat(r.getExitCode()).as(r.getStdout() + r.getStderr()).isZero();
   }
 
   private static Map<Integer, Long> endOffsets(String topic) throws Exception {
@@ -365,9 +467,7 @@ class FailureSuite {
     final String group;
     final List<String> jobArgs;
     String jobId;
-    final Process replay;
-    String addedColumn;
-    Map<Integer, Long> readableAtUpgrade;
+    Process replay;
     final Instant started = Instant.now();
     final List<Duration> recoveries = new ArrayList<>();
     final AtomicLong maxLag = new AtomicLong();
@@ -375,23 +475,33 @@ class FailureSuite {
     final ScheduledExecutorService sampler = Executors.newSingleThreadScheduledExecutor();
     final Admin admin = TopicEvents.admin(BOOTSTRAP);
 
-    private Run(String name, String topic, List<String> jobArgs, String jobId, Process replay) {
+    private Run(String name, String topic, List<String> jobArgs, String jobId) {
       this.name = name;
       this.topic = topic;
       this.group = "zone-metrics-" + name;
       this.jobArgs = jobArgs;
       this.jobId = jobId;
-      this.replay = replay;
       sampler.scheduleWithFixedDelay(this::sampleLag, 0, 2, TimeUnit.SECONDS);
     }
 
+    /** Starts the scenario with the replayer sending DAY, paced at {@code speed}. */
+    static Run begin(String name, int speed, String jar) throws Exception {
+      Run run = begin(name, jar);
+      run.replay =
+          run.startReplay(
+              REPLAY, TopicEvents.SCHEMA, MONTH, "-day", DAY, "-speed", Integer.toString(speed));
+      return run;
+    }
+
     /**
-     * @param withoutColumns metric columns to remove from the fresh tables, so they start at the
+     * Starts the job on fresh stores and topic, without a replayer.
+     *
+     * @param withoutColumns columns to remove from the fresh Iceberg tables, so they start at the
      *     schema of an older build
      */
-    static Run begin(String name, int speed, String jar, String... withoutColumns)
-        throws Exception {
+    static Run begin(String name, String jar, String... withoutColumns) throws Exception {
       String topic = "failure-" + name;
+      Files.deleteIfExists(Path.of("build/replay-" + name + ".log"));
       resetStores(withoutColumns);
       TopicEvents.createTopic(BOOTSTRAP, topic, 12);
       List<String> args =
@@ -407,10 +517,25 @@ class FailureSuite {
               "7200");
       String job = submit(jar, null, args);
       awaitState(job, "RUNNING");
-      Path log = Path.of("build/replay-" + name + ".log");
-      Process replay =
-          new ProcessBuilder(
-                  REPLAY.toString(),
+      current = new Run(name, topic, args, job);
+      return current;
+    }
+
+    /** Replays {@code file} unpaced with {@code binary} and waits for it to exit. */
+    void replay(Path binary, Path schema, Path file) throws Exception {
+      replay = startReplay(binary, schema, file);
+      assertThat(replay.waitFor(10, TimeUnit.MINUTES)).as("replay of " + file).isTrue();
+      assertThat(replay.exitValue())
+          .as("replay exit code; see build/replay-" + name + ".log")
+          .isZero();
+    }
+
+    private Process startReplay(Path binary, Path schema, Path file, String... extra)
+        throws Exception {
+      List<String> cmd =
+          new ArrayList<>(
+              List.of(
+                  binary.toString(),
                   "-brokers",
                   BOOTSTRAP,
                   "-registry",
@@ -418,19 +543,16 @@ class FailureSuite {
                   "-topic",
                   topic,
                   "-schema",
-                  "../schemas/trip_event.avsc",
+                  schema.toString(),
                   "-metrics-addr=",
-                  "-day",
-                  DAY,
-                  "-default-disorder",
-                  "-speed",
-                  Integer.toString(speed),
-                  MONTH.toString())
-              .redirectErrorStream(true)
-              .redirectOutput(log.toFile())
-              .start();
-      current = new Run(name, topic, args, job, replay);
-      return current;
+                  "-default-disorder"));
+      cmd.addAll(List.of(extra));
+      cmd.add(file.toString());
+      return new ProcessBuilder(cmd)
+          .redirectErrorStream(true)
+          .redirectOutput(
+              ProcessBuilder.Redirect.appendTo(Path.of("build/replay-" + name + ".log").toFile()))
+          .start();
     }
 
     private void sampleLag() {
@@ -453,24 +575,6 @@ class FailureSuite {
       } catch (Exception e) {
         // Redpanda is down or restarting; the next sample will see the lag it built up.
       }
-    }
-
-    /**
-     * For an upgrade: the added column may be null in windows starting at or before the newest
-     * event the old job could have read, i.e. any record below the end offsets at the savepoint.
-     */
-    Map<String, Instant> addedAt(List<TopicEvents.Polled> sent) {
-      if (addedColumn == null) {
-        return Map.of();
-      }
-      Instant newest = Instant.EPOCH;
-      for (TopicEvents.Polled p : sent) {
-        if (p.offset() < readableAtUpgrade.get(p.partition())
-            && p.event().getEventTime().isAfter(newest)) {
-          newest = p.event().getEventTime();
-        }
-      }
-      return Map.of(addedColumn, newest);
     }
 
     /** When the first checkpoint triggered at or after {@code t} completed. */
@@ -498,8 +602,9 @@ class FailureSuite {
     /**
      * Waits for the replay to finish and the job to catch up, drains it (stop with savepoint and
      * MAX_WATERMARK, so every window fires and every sink flushes), and checks the invariant.
+     * Returns what the topic held.
      */
-    void finish(String injected) throws Exception {
+    List<TopicEvents.Polled> finish(String injected) throws Exception {
       assertThat(replay.waitFor(40, TimeUnit.MINUTES)).as("replay finished").isTrue();
       assertThat(replay.exitValue())
           .as("replay exit code; see build/replay-" + name + ".log")
@@ -522,8 +627,7 @@ class FailureSuite {
                 new Invariants.Stores(
                     Catalogs.load(catalog),
                     cassandra,
-                    RedisClient.create("redis://localhost:6379").connect().sync()),
-                addedAt(sent));
+                    RedisClient.create("redis://localhost:6379").connect().sync()));
       }
       RESULT_LINES.add(
           String.format(
@@ -538,6 +642,7 @@ class FailureSuite {
               seconds(Duration.between(started, Instant.now())),
               violations.size()));
       assertThat(violations).isEmpty();
+      return sent;
     }
   }
 
@@ -547,16 +652,18 @@ class FailureSuite {
       c.dropTable(id, true);
     }
     Tables.ensure(c);
-    for (String col : withoutColumns) {
-      c.loadTable(Tables.ZONE_METRICS_5M).updateSchema().deleteColumn(col).commit();
+    for (var id : List.of(Tables.EVENTS_RAW, Tables.EVENTS_LATE, Tables.ZONE_METRICS_5M)) {
+      var t = c.loadTable(id);
+      for (String col : withoutColumns) {
+        if (t.schema().findField(col) != null) {
+          t.updateSchema().deleteColumn(col).commit();
+        }
+      }
     }
     try (CqlSession s = cassandra(true)) {
       CassandraMigrations.apply(s, CassandraMigrations.DIR);
       for (String t : List.of("zone_metrics_by_zone", "zone_metrics_by_window")) {
         s.execute("TRUNCATE " + t);
-        for (String col : withoutColumns) {
-          s.execute("ALTER TABLE " + t + " DROP " + col);
-        }
       }
     }
     RedisClient.create("redis://localhost:6379").connect().sync().flushall();
@@ -674,7 +781,8 @@ class FailureSuite {
         + " CPUs; compose stack as in docker-compose.yml (TaskManager 4 slots, 4096m)\n"
         + "# workload: "
         + DAY
-        + " replayed with -default-disorder into a fresh 12-partition topic per scenario;"
+        + " replayed with -default-disorder into a fresh 12-partition topic per scenario"
+        + " (schema-evolution: four 5-minute slices of it, unpaced);"
         + " checkpoints every "
         + CHECKPOINT_INTERVAL.toSeconds()
         + " s\n"

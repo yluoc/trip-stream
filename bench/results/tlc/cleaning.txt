@@ -1,0 +1,44 @@
+== 2025-01
+file fhvhv_tripdata_2025-01.parquet sha256=fcdef276f4e9887f2beab30590165cdea74caef50a1313d71fa01ff6afacca3a rows=20405666
+  kept                     15228674  74.630%
+  not_uber                  5049211  24.744%
+  missing_field                   0   0.000%
+  bad_zone                        0   0.000%
+  nonpositive_miles            2398   0.012%
+  nonpositive_time                0   0.000%
+  dropoff_before_pickup           0   0.000%
+  pickup_before_request      120726   0.592%
+  too_long                      105   0.001%
+  implausible_speed               1   0.000%
+  fare_out_of_range            4551   0.022%
+  kept trips without DriverArrived: on_scene null 0, on_scene outside [request, pickup] 58574 (0.385% of kept)
+trips 15228674, events 60856122, event time 2025-01-01T03:31:09Z .. 2025-02-01T06:50:34Z
+  TripRequested    15228674
+  DriverArrived    15170100
+  TripStarted      15228674
+  TripCompleted    15228674
+sent 60856122 records in 1m28.289s (689284/s)
+disorder: delayed 0.0000 (configured 0.0000), late 0.0000 (configured 0.0000), duplicated 0.0000 (configured 0.0000)
+observed: out-of-order records 0.0000 of sent, max behind 0s
+== 2025-02
+file fhvhv_tripdata_2025-02.parquet sha256=2077477d4d841b8ec40a3839b629f08f45f6802ca016adc1e01d6d8cffd2cf23 rows=19339461
+  kept                     14303860  73.962%
+  not_uber                  4919838  25.439%
+  missing_field                   0   0.000%
+  bad_zone                        0   0.000%
+  nonpositive_miles            2278   0.012%
+  nonpositive_time                0   0.000%
+  dropoff_before_pickup           0   0.000%
+  pickup_before_request      110495   0.571%
+  too_long                      101   0.001%
+  implausible_speed               0   0.000%
+  fare_out_of_range            2889   0.015%
+  kept trips without DriverArrived: on_scene null 0, on_scene outside [request, pickup] 59673 (0.417% of kept)
+trips 14303860, events 57155767, event time 2025-02-01T03:53:00Z .. 2025-03-01T07:04:55Z
+  TripRequested    14303860
+  DriverArrived    14244187
+  TripStarted      14303860
+  TripCompleted    14303860
+sent 57155767 records in 1m22.907s (689399/s)
+disorder: delayed 0.0000 (configured 0.0000), late 0.0000 (configured 0.0000), duplicated 0.0000 (configured 0.0000)
+observed: out-of-order records 0.0000 of sent, max behind 0s

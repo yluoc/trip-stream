@@ -1,0 +1,87 @@
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+
+MONTHS ?= 2025-01,2025-02
+SPEED ?= 0
+REPLAY_ARGS ?=
+TOPIC := trip-events
+SUBJECT := trip-events-value
+PARTITIONS := 12
+RETENTION_MS := 604800000
+SCHEMA ?= /schemas/trip_event.avsc
+
+GO := cd producer && go
+RPK := docker compose exec -T redpanda rpk
+month_files = $(foreach m,$(subst $(comma), ,$(MONTHS)),../data/tlc/fhvhv_tripdata_$(m).parquet)
+comma := ,
+
+.PHONY: lint test test-integration tlc-data tlc-lock tlc-report fixture golden \
+        up down topic schemas-register schemas-check replay
+
+lint:
+	@out=$$(cd producer && gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	$(GO) vet ./...
+	$(GO) vet -tags integration ./...
+	$(GO) tool staticcheck ./...
+	$(GO) tool staticcheck -tags integration ./...
+	$(GO) mod tidy -diff
+
+test:
+	$(GO) test -race ./...
+
+test-integration:
+	$(GO) test -race -tags integration -run Integration -count=1 ./...
+
+tlc-data:
+	./scripts/tlc-data.sh verify $(MONTHS)
+
+# Records new files in tlc-data.lock. Review the diff before committing it.
+tlc-lock:
+	./scripts/tlc-data.sh lock $(MONTHS)
+
+tlc-report: tlc-data
+	mkdir -p bench/results/tlc
+	{ for m in $(subst $(comma), ,$(MONTHS)); do \
+	    echo "== $$m"; \
+	    (cd producer && go run ./cmd/replay -dry-run -metrics-addr= ../data/tlc/fhvhv_tripdata_$$m.parquet); \
+	  done; } > bench/results/tlc/cleaning.txt
+	cat bench/results/tlc/cleaning.txt
+
+# Regenerates the fixture from a fixed window; the output is byte-identical
+# for the same source file and parquet-go version.
+fixture:
+	./scripts/tlc-data.sh verify 2025-01
+	$(GO) run ./cmd/fixture -src ../data/tlc/fhvhv_tripdata_2025-01.parquet \
+	  -out internal/tlc/testdata/fixture.parquet -from 2025-01-15T08:00:00 -to 2025-01-15T08:02:30
+
+golden:
+	$(GO) test ./internal/replay -run TestGolden -update
+
+# dev-container mode turns topic auto-create on; topics come from `make topic` only.
+up:
+	docker compose up -d --wait
+	$(RPK) cluster config set auto_create_topics_enabled false
+
+down:
+	docker compose down
+
+topic:
+	$(RPK) topic create $(TOPIC) --if-not-exists -p $(PARTITIONS) -r 1 \
+	  -c retention.ms=$(RETENTION_MS) -c compression.type=producer -c cleanup.policy=delete \
+	  -c message.timestamp.type=CreateTime
+	$(RPK) topic describe $(TOPIC) -p | head -3
+
+# rpk exits 0 for an incompatible schema, so match its verdict line.
+# SCHEMA is the path inside the redpanda container.
+schemas-check:
+	@if $(RPK) registry subject list | grep -qw '$(SUBJECT)'; then \
+	  out=$$($(RPK) registry schema check-compatibility $(SUBJECT) --schema $(SCHEMA) --type avro --schema-version latest); \
+	  echo "$$out"; grep -qx 'Schema is compatible.' <<<"$$out"; \
+	else echo "$(SUBJECT) not registered yet; nothing to check"; fi
+
+schemas-register: schemas-check
+	$(RPK) registry schema create $(SUBJECT) --schema /schemas/trip_event.avsc --type avro
+	$(RPK) registry compatibility-level set $(SUBJECT) --level BACKWARD
+
+replay:
+	$(GO) run ./cmd/replay -schema ../schemas/trip_event.avsc -speed $(SPEED) $(REPLAY_ARGS) $(month_files)

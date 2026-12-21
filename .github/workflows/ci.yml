@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: producer/go.mod
+          cache-dependency-path: producer/go.sum
+      - run: make lint
+
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: producer/go.mod
+          cache-dependency-path: producer/go.sum
+      - run: make test
+
+  integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: producer/go.mod
+          cache-dependency-path: producer/go.sum
+      - run: make test-integration
+
+  schema-compat:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: make up
+      - name: BACKWARD compatible with the base branch's registered schema
+        run: ./scripts/schema-compat-ci.sh "${{ github.event.pull_request.base.sha || github.event.before }}"
+      - if: always()
+        run: docker compose down -v

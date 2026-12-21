@@ -1,0 +1,31 @@
+{
+  "type": "record",
+  "name": "TripEvent",
+  "namespace": "tripstream.events",
+  "doc": "One trip lifecycle event. The fields every consumer needs sit on the envelope; type-specific fields sit in payload.",
+  "fields": [
+    {"name": "event_id", "type": "string", "doc": "<trip_id>/<req|arr|pu|do>; identical across replays, so consumers dedupe on it."},
+    {"name": "trip_id", "type": "string", "doc": "<first 12 hex of source file SHA-256>-<0-based row index>. Kafka key."},
+    {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "When it happened (UTC). The Kafka record timestamp is the send time instead."},
+    {"name": "zone_id", "type": "int", "doc": "TLC taxi zone the event happened in: pickup zone, or dropoff zone for TripCompleted."},
+    {"name": "payload", "type": [
+      {"type": "record", "name": "TripRequested", "fields": []},
+      {"type": "record", "name": "DriverArrived", "fields": []},
+      {"type": "record", "name": "TripStarted", "fields": [
+        {"name": "request_time", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Lets consumers compute wait time without a join."}
+      ]},
+      {"type": "record", "name": "TripCompleted", "fields": [
+        {"name": "pickup_zone_id", "type": "int"},
+        {"name": "distance_m", "type": "int"},
+        {"name": "duration_s", "type": "int", "doc": "TLC trip_time."},
+        {"name": "base_fare_cents", "type": "long"},
+        {"name": "tolls_cents", "type": "long"},
+        {"name": "congestion_surcharge_cents", "type": "long"},
+        {"name": "cbd_congestion_fee_cents", "type": "long"},
+        {"name": "airport_fee_cents", "type": "long"},
+        {"name": "tips_cents", "type": "long"},
+        {"name": "driver_pay_cents", "type": "long"}
+      ]}
+    ]}
+  ]
+}

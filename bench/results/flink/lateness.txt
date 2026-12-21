@@ -1,0 +1,37 @@
+== 2025-01-15, natural ordering
+sent 1973475 records in 47.586s (41472/s)
+disorder: delayed 0.0000 (configured 0.0000), late 0.0000 (configured 0.0000), duplicated 0.0000 (configured 0.0000)
+observed: out-of-order records 0.0000 of sent, max behind 0s
+topic lateness-probe: 1973475 records, 0 (0.0000%) behind their partition's max event_time
+  p50      0s
+  p90      0s
+  p99      0s
+  p99.5    0s
+  p99.9    0s
+  p99.99   0s
+  > 10s    0
+  > 30s    0
+  > 1m0s   0
+  > 2m0s   0
+  > 5m0s   0
+  > 10m0s  0
+  > 15m0s  0
+== 2025-01-15, default ordering
+sent 1983362 records in 47.765s (41524/s)
+disorder: delayed 0.0502 (configured 0.0500), late 0.0020 (configured 0.0020), duplicated 0.0050 (configured 0.0050)
+observed: out-of-order records 0.0561 of sent, max behind 16m31s
+topic lateness-probe: 1983362 records, 110842 (5.5886%) behind their partition's max event_time
+  p50      0s
+  p90      0s
+  p99      51s
+  p99.5    56s
+  p99.9    15m30s
+  p99.99   15m56s
+  max      16m31s
+  > 10s    92998
+  > 30s    56651
+  > 1m0s   4318
+  > 2m0s   4055
+  > 5m0s   4055
+  > 10m0s  4055
+  > 15m0s  3967

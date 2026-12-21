@@ -2,3 +2,6 @@ data/
 bin/
 *.test
 coverage.out
+.gradle/
+build/
+.kotlin/

@@ -27,5 +27,86 @@ services:
       timeout: 10s
       retries: 20
 
+  minio:
+    build: docker/minio
+    image: tripstream/minio:RELEASE.2025-10-15T17-29-55Z
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+    volumes:
+      - minio:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: tripstream
+      POSTGRES_PASSWORD: tripstream
+      POSTGRES_DB: iceberg_catalog
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tripstream", "-d", "iceberg_catalog"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Session cluster: jobs are submitted (make run-flink) and upgraded through
+  # savepoints without rebuilding or restarting containers.
+  jobmanager:
+    image: flink:2.3.1
+    command: jobmanager
+    environment: &flink-env
+      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-presto-2.3.1.jar
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+        jobmanager.memory.process.size: 1600m
+        taskmanager.memory.process.size: 4096m
+        # RocksDB state here is small; give the Iceberg writers the heap instead.
+        taskmanager.memory.managed.fraction: 0.2
+        taskmanager.numberOfTaskSlots: 4
+        parallelism.default: 4
+        execution.checkpointing.dir: s3://flink/checkpoints
+        execution.checkpointing.savepoint-dir: s3://flink/savepoints
+        s3.endpoint: http://minio:9000
+        s3.path.style.access: true
+        s3.access-key: minioadmin
+        s3.secret-key: minioadmin
+        metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
+        metrics.reporter.prom.port: 9249
+    ports:
+      - "8081:8081"
+      - "9249:9249"
+    volumes:
+      - ./flink-jobs/build/libs:/jobs:ro
+    depends_on:
+      minio: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      redpanda: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8081/overview"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  taskmanager:
+    image: flink:2.3.1
+    command: taskmanager
+    environment: *flink-env
+    ports:
+      - "9250:9249"
+    depends_on:
+      jobmanager: {condition: service_healthy}
+
 volumes:
   redpanda:
+  minio:
+  postgres:

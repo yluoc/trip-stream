@@ -17,8 +17,9 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden events file")
 
 const (
-	fixture = "../tlc/testdata/fixture.parquet"
-	golden  = "../tlc/testdata/events.golden.jsonl"
+	fixture    = "../tlc/testdata/fixture.parquet"
+	golden     = "../tlc/testdata/events.golden.jsonl"
+	disordered = "../tlc/testdata/events.disordered.jsonl"
 )
 
 func runCollect(t *testing.T, opts Options) (*Stats, []events.TripEvent, []byte) {
@@ -41,7 +42,18 @@ func runCollect(t *testing.T, opts Options) (*Stats, []events.TripEvent, []byte)
 }
 
 func TestGolden(t *testing.T) {
-	_, sent, _ := runCollect(t, Options{})
+	checkGolden(t, golden, Options{})
+}
+
+// The fixture as sent with DefaultDisorder, duplicates included, in send order.
+// The Flink integration test produces exactly these records, in this order.
+func TestDisorderedGolden(t *testing.T) {
+	checkGolden(t, disordered, DefaultDisorder)
+}
+
+func checkGolden(t *testing.T, path string, opts Options) {
+	t.Helper()
+	_, sent, _ := runCollect(t, opts)
 	var buf bytes.Buffer
 	for i := range sent {
 		b, err := events.GoldenJSON(&sent[i])
@@ -52,16 +64,36 @@ func TestGolden(t *testing.T) {
 		buf.WriteByte('\n')
 	}
 	if *update {
-		if err := os.WriteFile(golden, buf.Bytes(), 0o644); err != nil {
+		if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	want, err := os.ReadFile(golden)
+	want, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(buf.Bytes(), want) {
-		t.Fatal("derived events differ from the golden file; if the change is intended, run go test ./internal/replay -run TestGolden -update")
+		t.Fatalf("stream differs from %s; if the change is intended, run make golden", path)
+	}
+}
+
+func TestDayFilter(t *testing.T) {
+	from := time.Date(2025, 1, 15, 13, 1, 0, 0, time.UTC)
+	stats, sent, _ := runCollect(t, Options{From: from, To: from.Add(time.Minute)})
+	all, _, _ := runCollect(t, Options{})
+	if stats.Trips == 0 || stats.Trips >= all.Trips {
+		t.Fatalf("filtered %d trips of %d", stats.Trips, all.Trips)
+	}
+	for _, e := range sent {
+		if e.Type() == events.Requested && (e.EventTime.Before(from) || !e.EventTime.Before(from.Add(time.Minute))) {
+			t.Fatalf("request at %s outside the window", e.EventTime)
+		}
+	}
+}
+
+func TestDefaultDisorderIsValid(t *testing.T) {
+	if err := DefaultDisorder.Validate(); err != nil {
+		t.Fatal(err)
 	}
 }
 

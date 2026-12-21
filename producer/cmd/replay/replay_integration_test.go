@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hamba/avro/v2"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/redpanda"
 	"github.com/twmb/franz-go/pkg/kadm"
@@ -87,7 +86,7 @@ func TestIntegrationReplayMatchesGolden(t *testing.T) {
 	}
 	defer cons.Close()
 
-	var serde sr.Serde
+	dec := events.NewDecoder(reg)
 	var got []events.TripEvent
 	lastInPartition := map[string]events.TripEvent{}
 	for len(got) < wantN {
@@ -96,14 +95,9 @@ func TestIntegrationReplayMatchesGolden(t *testing.T) {
 			t.Fatalf("after %d of %d records: %v", len(got), wantN, err)
 		}
 		for _, r := range fetches.Records() {
-			var e events.TripEvent
-			if err := decode(ctx, reg, &serde, r.Value, &e); err != nil {
+			e, err := dec.Decode(ctx, r.Value)
+			if err != nil {
 				t.Fatal(err)
-			}
-			e.EventTime = e.EventTime.UTC()
-			if p, ok := e.Payload.(events.TripStarted); ok {
-				p.RequestTime = p.RequestTime.UTC()
-				e.Payload = p
 			}
 			if string(r.Key) != e.TripID {
 				t.Fatalf("key %q, trip_id %q", r.Key, e.TripID)
@@ -132,26 +126,4 @@ func TestIntegrationReplayMatchesGolden(t *testing.T) {
 	if !bytes.Equal(buf.Bytes(), want) {
 		t.Fatalf("consumed events differ from golden (%d records consumed, %d expected)", len(got), wantN)
 	}
-}
-
-// decode resolves each schema id through the registry, as a real consumer would.
-func decode(ctx context.Context, reg *sr.Client, serde *sr.Serde, b []byte, v *events.TripEvent) error {
-	err := serde.Decode(b, v)
-	if err == nil {
-		return nil
-	}
-	id, _, herr := (&sr.ConfluentHeader{}).DecodeID(b)
-	if herr != nil {
-		return herr
-	}
-	s, err := reg.SchemaByID(ctx, id)
-	if err != nil {
-		return err
-	}
-	schema, err := avro.Parse(s.Schema)
-	if err != nil {
-		return err
-	}
-	serde.Register(id, events.TripEvent{}, sr.DecodeFn(func(b []byte, v any) error { return avro.Unmarshal(schema, b, v) }))
-	return serde.Decode(b, v)
 }

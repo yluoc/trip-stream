@@ -1,0 +1,37 @@
+package tripstream.flink;
+
+import java.time.Duration;
+import java.util.Map;
+import org.apache.flink.util.ParameterTool;
+
+/**
+ * Connection settings. Defaults are the docker-compose service addresses, as seen from inside the
+ * compose network.
+ */
+public record JobSettings(
+    String bootstrapServers,
+    String registryUrl,
+    String topic,
+    String groupId,
+    Map<String, String> catalog,
+    Duration checkpointInterval,
+    boolean bounded) {
+
+  static JobSettings fromArgs(String[] args) {
+    ParameterTool p = ParameterTool.fromArgs(args);
+    return new JobSettings(
+        p.get("bootstrap-servers", "redpanda:9092"),
+        p.get("registry-url", "http://redpanda:8081"),
+        p.get("topic", "trip-events"),
+        p.get("group-id", "zone-metrics"),
+        Catalogs.properties(
+            p.get("jdbc-uri", "jdbc:postgresql://postgres:5432/iceberg_catalog"),
+            p.get("jdbc-user", "tripstream"),
+            p.get("jdbc-password", "tripstream"),
+            p.get("s3-endpoint", "http://minio:9000"),
+            p.get("s3-access-key", "minioadmin"),
+            p.get("s3-secret-key", "minioadmin")),
+        Duration.ofSeconds(p.getLong("checkpoint-interval-s", 60)),
+        false);
+  }
+}

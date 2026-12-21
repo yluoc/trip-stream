@@ -34,6 +34,23 @@ type Options struct {
 	LateBy       time.Duration //
 	DupFrac      float64       // fraction sent a second time, U[0, DisorderMax] after the first copy
 	Seed         uint64
+
+	// Only trips requested in [From, To) are replayed; zero means unbounded.
+	From, To time.Time
+}
+
+// DefaultDisorder is the disorder profile every "default disorder" run uses:
+// `-default-disorder`, the Flink lateness measurement, and the disordered fixture
+// stream the Flink integration test replays. LateBy must stay above the Flink
+// job's out-of-orderness bound + allowed lateness + window size (see DESIGN.md),
+// so every late event is past the allowed lateness whichever window it falls in.
+var DefaultDisorder = Options{
+	DisorderFrac: 0.05,
+	DisorderMax:  60 * time.Second,
+	LateFrac:     0.002,
+	LateBy:       15 * time.Minute,
+	DupFrac:      0.005,
+	Seed:         1,
 }
 
 func (o Options) Validate() error {
@@ -53,6 +70,9 @@ func (o Options) Validate() error {
 	}
 	if o.LateFrac > 0 && o.DisorderMax > o.LateBy {
 		return errors.New("disorder max delay must not exceed the lateness threshold, or on-time disorder becomes late")
+	}
+	if !o.From.IsZero() && !o.To.IsZero() && !o.From.Before(o.To) {
+		return errors.New("from must be before to")
 	}
 	if o.Speed < 0 {
 		return errors.New("speed must be >= 0")
@@ -97,6 +117,9 @@ func Run(ctx context.Context, files []string, opts Options, send Send) (*Stats, 
 	r := &runner{opts: opts, send: send, ctx: ctx, rng: rand.New(rand.NewPCG(opts.Seed, 0x7472697073747265))}
 	start := time.Now()
 	fileStats, err := tlc.ReadTrips(files, func(t tlc.Trip) error {
+		if (!opts.From.IsZero() && t.RequestTime.Before(opts.From)) || (!opts.To.IsZero() && !t.RequestTime.Before(opts.To)) {
+			return nil
+		}
 		r.stats.Trips++
 		// Every later trip is requested at or after t.RequestTime, so events strictly
 		// before it are final. Equal times wait so ties sort by trip_id.

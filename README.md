@@ -1,14 +1,18 @@
 # tripstream
 
-A streaming and batch pipeline over NYC TLC High Volume For-Hire Vehicle trip records (Uber rows only). So far, `producer/` reads the monthly Parquet files, derives trip lifecycle events (TripRequested, DriverArrived, TripStarted, TripCompleted) and replays them into Redpanda in event-time order. Replay speed is configurable, and seeded disorder, lateness and duplicates can be injected.
+A streaming and batch pipeline over NYC TLC High Volume For-Hire Vehicle trip records (Uber rows only). `producer/` reads the monthly Parquet files, derives trip lifecycle events (TripRequested, DriverArrived, TripStarted, TripCompleted) and replays them into Redpanda in event-time order. Replay speed is configurable, and seeded disorder, lateness and duplicates can be injected.
 
-Requires Go (version in `producer/go.mod`) and Docker.
+`flink-jobs/` is a Flink job that dedupes those events, computes per-zone 5-minute demand and supply-proxy metrics, and writes `trips.events_raw`, `trips.zone_metrics_5m` and `trips.events_late` to Iceberg (JDBC catalog in Postgres, data on MinIO).
+
+Requires Go (version in `producer/go.mod`), JDK 17 and Docker.
 
 ```sh
 make tlc-data MONTHS=2025-01,2025-02          # download into data/tlc/ and check tlc-data.lock
-make up topic schemas-register                # Redpanda, the trip-events topic, the Avro schema
+make up topic schemas-register iceberg-migrate   # Redpanda, MinIO, Postgres, Flink; topic, schema, Iceberg tables
+make run-flink                                # submit the zone-metrics job (UI on :8081)
 make replay MONTHS=2025-01 SPEED=60           # 60x real time; SPEED=0 is as fast as possible
-make replay MONTHS=2025-01 REPLAY_ARGS="-disorder-frac 0.05 -disorder-max 30s -late-frac 0.005 -late-by 5m -dup-frac 0.005 -seed 1"
+make replay MONTHS=2025-01 REPLAY_ARGS=-default-disorder   # the disorder profile the job is tuned for
+make measure-lateness DAY=2025-01-15          # per-partition lateness of one replayed day
 make lint test test-integration
 ```
 

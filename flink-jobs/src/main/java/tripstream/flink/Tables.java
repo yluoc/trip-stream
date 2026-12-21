@@ -1,0 +1,136 @@
+package tripstream.flink;
+
+import static org.apache.iceberg.types.Types.NestedField.optional;
+import static org.apache.iceberg.types.Types.NestedField.required;
+
+import java.util.Map;
+import java.util.Set;
+import org.apache.iceberg.PartitionSpec;
+import org.apache.iceberg.Schema;
+import org.apache.iceberg.SortOrder;
+import org.apache.iceberg.Table;
+import org.apache.iceberg.TableProperties;
+import org.apache.iceberg.UpdateProperties;
+import org.apache.iceberg.catalog.Catalog;
+import org.apache.iceberg.catalog.Namespace;
+import org.apache.iceberg.catalog.SupportsNamespaces;
+import org.apache.iceberg.catalog.TableIdentifier;
+import org.apache.iceberg.types.Types;
+
+/** Table definitions. Created only by {@link IcebergMigrate}, never by the job. */
+public final class Tables {
+  static final Namespace NAMESPACE = Namespace.of("trips");
+  public static final TableIdentifier EVENTS_RAW = TableIdentifier.of(NAMESPACE, "events_raw");
+  public static final TableIdentifier EVENTS_LATE = TableIdentifier.of(NAMESPACE, "events_late");
+  public static final TableIdentifier ZONE_METRICS_5M =
+      TableIdentifier.of(NAMESPACE, "zone_metrics_5m");
+
+  /** Columns shared by events_raw and events_late: the envelope plus every payload field. */
+  static final Schema EVENT_SCHEMA =
+      new Schema(
+          required(1, "event_id", Types.StringType.get()),
+          required(2, "trip_id", Types.StringType.get()),
+          required(3, "event_type", Types.StringType.get()),
+          required(4, "event_time", Types.TimestampType.withZone()),
+          required(5, "zone_id", Types.IntegerType.get()),
+          optional(6, "request_time", Types.TimestampType.withZone()),
+          optional(7, "pickup_zone_id", Types.IntegerType.get()),
+          optional(8, "distance_m", Types.IntegerType.get()),
+          optional(9, "duration_s", Types.IntegerType.get()),
+          optional(10, "base_fare_cents", Types.LongType.get()),
+          optional(11, "tolls_cents", Types.LongType.get()),
+          optional(12, "congestion_surcharge_cents", Types.LongType.get()),
+          optional(13, "cbd_congestion_fee_cents", Types.LongType.get()),
+          optional(14, "airport_fee_cents", Types.LongType.get()),
+          optional(15, "tips_cents", Types.LongType.get()),
+          optional(16, "driver_pay_cents", Types.LongType.get()));
+
+  static final Schema ZONE_METRICS_SCHEMA =
+      new Schema(
+          java.util.List.of(
+              required(1, "zone_id", Types.IntegerType.get()),
+              required(2, "window_start", Types.TimestampType.withZone()),
+              required(3, "window_end", Types.TimestampType.withZone()),
+              required(4, "requests", Types.LongType.get()),
+              required(5, "pickups", Types.LongType.get()),
+              optional(6, "wait_p50_s", Types.IntegerType.get()),
+              optional(7, "wait_p90_s", Types.IntegerType.get()),
+              required(8, "completions", Types.LongType.get()),
+              optional(9, "demand_supply_proxy_ratio", Types.DoubleType.get()),
+              required(10, "fare_sum_cents", Types.LongType.get()),
+              optional(11, "mean_fare_cents", Types.LongType.get())),
+          Set.of(1, 2));
+
+  private Tables() {}
+
+  /**
+   * Creates the namespace and any missing table, and converges table properties on existing tables.
+   * Schema and partition changes are not applied here; they need their own migration.
+   */
+  public static void ensure(Catalog catalog) {
+    if (catalog instanceof SupportsNamespaces ns && !ns.namespaceExists(NAMESPACE)) {
+      ns.createNamespace(NAMESPACE);
+    }
+    Map<String, String> common =
+        Map.of(
+            TableProperties.FORMAT_VERSION, "2",
+            TableProperties.PARQUET_COMPRESSION, "zstd",
+            // The streaming writer holds one open row group per file in heap; 128 MB (the
+            // default) per writer ran task managers out of heap while catching up a backlog.
+            // Compaction rewrites with the read-optimized size.
+            TableProperties.PARQUET_ROW_GROUP_SIZE_BYTES, String.valueOf(32 << 20));
+
+    // Day one: partition by day of event time (queries are almost always time-bounded),
+    // and sort by zone then time so compaction clusters the per-zone scans.
+    PartitionSpec byEventDay = PartitionSpec.builderFor(EVENT_SCHEMA).day("event_time").build();
+    SortOrder zoneThenTime =
+        SortOrder.builderFor(EVENT_SCHEMA).asc("zone_id").asc("event_time").build();
+    // Unclustered writes: with one day partition open at a time, hash distribution would
+    // funnel the whole stream through a single writer subtask.
+    Map<String, String> events = with(common, TableProperties.WRITE_DISTRIBUTION_MODE, "none");
+    for (TableIdentifier id : new TableIdentifier[] {EVENTS_RAW, EVENTS_LATE}) {
+      if (!catalog.tableExists(id)) {
+        catalog
+            .buildTable(id, EVENT_SCHEMA)
+            .withPartitionSpec(byEventDay)
+            .withSortOrder(zoneThenTime)
+            .withProperties(events)
+            .create();
+      }
+      converge(catalog.loadTable(id), events);
+    }
+
+    Map<String, String> metrics = with(common, TableProperties.UPSERT_ENABLED, "true");
+    if (!catalog.tableExists(ZONE_METRICS_5M)) {
+      catalog
+          .buildTable(ZONE_METRICS_5M, ZONE_METRICS_SCHEMA)
+          .withPartitionSpec(
+              PartitionSpec.builderFor(ZONE_METRICS_SCHEMA).day("window_start").build())
+          .withSortOrder(
+              SortOrder.builderFor(ZONE_METRICS_SCHEMA).asc("window_start").asc("zone_id").build())
+          .withProperties(metrics)
+          .create();
+    }
+    converge(catalog.loadTable(ZONE_METRICS_5M), metrics);
+  }
+
+  private static Map<String, String> with(Map<String, String> base, String key, String value) {
+    Map<String, String> m = new java.util.HashMap<>(base);
+    m.put(key, value);
+    return m;
+  }
+
+  private static void converge(Table table, Map<String, String> wanted) {
+    UpdateProperties update = table.updateProperties();
+    boolean changed = false;
+    for (Map.Entry<String, String> e : wanted.entrySet()) {
+      if (!e.getValue().equals(table.properties().get(e.getKey()))) {
+        update.set(e.getKey(), e.getValue());
+        changed = true;
+      }
+    }
+    if (changed) {
+      update.commit();
+    }
+  }
+}

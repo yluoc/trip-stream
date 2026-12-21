@@ -9,6 +9,7 @@ longer changes D's windows.
 from datetime import timedelta
 
 import pendulum
+from airflow.providers.standard.operators.bash import BashOperator
 from airflow.providers.standard.sensors.python import PythonSensor
 from airflow.sdk import DAG, CronDataIntervalTimetable, Param
 from tripstream_spark import catalog, spark_task
@@ -63,9 +64,16 @@ with DAG(
         >> spark_task("parity-check", "--day", DAY)
     )
     parity >> spark_task("dq-warnings", "--day", DAY)
-    (
-        parity
-        >> spark_task("rollups", "--day", DAY)
-        >> spark_task("publish-cassandra", "--day", DAY)
-        >> spark_task("maintenance", "--day", DAY)
+    rollups = parity >> spark_task("rollups", "--day", DAY)
+    # The dbt project (analytics/) reads D's rollup and events; maintenance waits for
+    # it so compaction doesn't rewrite files under its scans.
+    dbt_build = BashOperator(
+        task_id="dbt_build",
+        bash_command=(
+            f"/opt/airflow/dbt-venv/bin/dbt build --vars '{{run_date: \"{DAY}\"}}'"
+        ),
+        append_env=True,
     )
+    maintenance = spark_task("maintenance", "--day", DAY)
+    rollups >> spark_task("publish-cassandra", "--day", DAY) >> maintenance
+    rollups >> dbt_build >> maintenance

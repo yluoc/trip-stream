@@ -6,3 +6,6 @@ coverage.out
 build/
 .kotlin/
 __pycache__/
+analytics/target/
+analytics/logs/
+analytics/.user.yml

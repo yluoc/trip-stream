@@ -43,6 +43,7 @@ Flink, Spark and Trino share one Iceberg JDBC catalog (Postgres) with data on Mi
 | Airflow | 3.4.1, LocalExecutor, provider apache-spark 6.4.0 | installed against the official constraints file |
 | Prometheus / Alertmanager / Pushgateway | v3.17.0 / v0.35.1 / v1.11.5 | |
 | Grafana / statsd-exporter | 13.3.3 / v0.31.0 | |
+| Trino / dbt | 484 / dbt-core 1.12.8, dbt-trino 1.12.0 | latest; dbt 2 has no Trino adapter |
 | Spring Boot | 3.5.16 (BOM as a Gradle platform) | latest 3.x; the platform leaves the catalog's Testcontainers 2 alone |
 
 ## Flink session mode
@@ -110,6 +111,13 @@ Only zone metadata is cached: one Caffeine entry, refreshed in the background ev
 `make bench-api` (`bench/results/api/`) shares one laptop with the stores, Flink and a 12x replay, so tails vary between runs. Knee, from 60 s steps: p99 7 ms at 3,500 req/s, then throughput stops at ~3,700 and p99 is 0.8 s. 10-minute holds at 2,500 stalled every few minutes (Cassandra young GC on a 768 MB heap, k6 and Flink compete for 24 threads), so the target is 1,500: in two holds each with the cache on and off, no errors; p99 13–14 ms on, 5–32 ms off. The cache halves the p50 of metadata-only reads (0.4 vs 0.8–1.3 ms) and removes ~900 Postgres queries/s (p99.9 up to 67 ms); nothing else showed a reason to cache.
 
 Timeouts are ~10x the dependency p99.9 at the target and above the worst stall at 2,500: Cassandra 500 ms (p99.9 7–45 ms, stall 320 ms); Redis 100 ms (p99.9 3–8 ms, stall 34 ms; a timeout costs only the fallback); Postgres 1 s, off the request path.
+
+## Analytics: dbt on Trino
+Trino 484 reads the shared JDBC catalog (matched Spark on a month of `events_raw`: `bench/results/analysis/trino-vs-spark.txt`) and zone metadata through a PostgreSQL catalog on the API's `zones` database, so the lookup has one copy. dbt runs in its own venv in the Airflow image (Airflow's constraints pin conflicting packages). `tripstream_daily` runs `dbt build` for D after the rollups; maintenance waits for it.
+
+Daily models are incremental, delete+insert on `day`, reading only D and its look-back, so re-running a date replaces it (`make test-analytics`). Models spanning days (supply-gap runs cross midnight; the forecast's holdout is the end of the data) are rebuilt whole: a few hundred thousand zone-hours. Lost: a daily full pass over `events_raw` (beyond Trino's 3 GB heap here) and dbt's own state-based incrementals (re-running an old date would skip it). Waits are recomputed from events with the stream's nearest-rank definition, since the hourly rollup can't carry percentiles; a test checks the pickups behind them equal the rollup's. HVFHV has no rider or driver ids, so there is no cohort analysis.
+
+The forecast is one week ahead: a prediction for hour t reads only hours ≤ t − 168 h, and the holdout is the last 14 loaded days, after every validation hour (a singular test). Nothing is fitted; the weighted model's weights and trend clip were fixed before scoring, and it lost to the 4-week mean (`bench/results/analysis/forecast.txt`). Lost: tuning on the holdout until it wins.
 
 ## Failure testing
 `make test-failure` runs docker-compose.yml under Testcontainers, replays 2025-01-15 with the default disorder, and kills the TaskManager 10 times, restarts Redpanda, stops Cassandra and Redis for 60 s each, and runs the schema-evolution procedure above across a savepoint upgrade from `UPGRADE_FROM`, alternating its replayer and the current one. After each scenario it drains the job and checks every store against a reference rebuilt from the topic (`bench/results/failure.txt`).

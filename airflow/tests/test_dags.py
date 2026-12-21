@@ -36,10 +36,15 @@ def test_daily_tasks_over_the_utc_day(dagbag):
         "publish_cassandra",
         "maintenance",
     ]
-    assert set(dag.task_ids) == set(chain) | {"dq_warnings"}
+    assert set(dag.task_ids) == set(chain) | {"dq_warnings", "dbt_build"}
     assert edges(dag) == set(zip(chain, chain[1:], strict=False)) | {
-        ("parity_check", "dq_warnings")
+        ("parity_check", "dq_warnings"),
+        ("rollups", "dbt_build"),
+        ("dbt_build", "maintenance"),
     }
+    assert 'run_date: "{{ data_interval_start | ds }}"' in (
+        dag.task_dict["dbt_build"].bash_command
+    )
     assert dag.catchup and dag.max_active_runs == 1
     assert timetable(dag).summary == "0 0 * * *"
     assert dag.task_dict["wait_closed"].mode == "reschedule"

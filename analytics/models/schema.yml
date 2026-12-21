@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: stg_zones
+    columns:
+      - name: zone_id
+        data_tests: [unique, not_null]
+  - name: fct_zone_hour
+    columns:
+      - name: zone_id
+        data_tests: [not_null]
+      - name: hour_start
+        data_tests: [not_null]
+      - name: requests
+        data_tests: [not_null]
+  - name: wait_zone_hour
+    columns:
+      - name: hour_of_week
+        data_tests: [not_null]
+  - name: supply_gap_runs
+    columns:
+      - name: hours
+        data_tests: [not_null]
+  - name: supply_gap_zones
+    columns:
+      - name: zone_id
+        data_tests: [unique, not_null]
+  - name: airport_vs_other
+    columns:
+      - name: pickup_hour_local
+        data_tests: [unique, not_null]
+  - name: forecast_zone_hour
+    columns:
+      - name: split
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [validation, holdout]

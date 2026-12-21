@@ -25,6 +25,7 @@ PYTEST_VERSION := 9.2.0
 PYTEST := AIRFLOW_HOME=$(CURDIR)/build/airflow-home AIRFLOW__CORE__LOAD_EXAMPLES=false \
   $(VENV)/bin/pytest -q -o pythonpath=airflow/dags
 COMPOSE_AIRFLOW := docker compose exec -T airflow-scheduler
+DBT_VENV := build/dbt-venv
 
 # Host-side addresses of the compose services, for tools run outside the network.
 HOST_ARGS := --jdbc-uri jdbc:postgresql://localhost:5432/iceberg_catalog --s3-endpoint http://localhost:9000
@@ -32,7 +33,8 @@ HOST_ARGS := --jdbc-uri jdbc:postgresql://localhost:5432/iceberg_catalog --s3-en
 .PHONY: lint test test-integration tlc-data tlc-lock tlc-report fixture golden \
         up down topic schemas-register schemas-check replay measure-lateness \
         iceberg-migrate cassandra-migrate pg-migrate run-flink flink-jar spark-jar freshness-jar api-jar test-failure \
-        backfill test-airflow bench-batch test-rules zones-load bench-api
+        backfill test-airflow bench-batch test-rules zones-load bench-api \
+        analytics test-analytics forecast-report
 
 lint: $(VENV)/.installed
 	@out=$$(cd producer && gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
@@ -45,14 +47,21 @@ lint: $(VENV)/.installed
 	$(VENV)/bin/ruff check --select E,F,W,I,B,UP airflow
 	$(VENV)/bin/ruff format --check airflow
 
-test: $(VENV)/.installed
+test: $(VENV)/.installed $(DBT_VENV)/.installed
 	$(GO) test -race ./...
 	$(GRADLE) test
 	$(PYTEST) airflow/tests/test_dags.py
+	$(DBT_VENV)/bin/dbt --no-version-check parse --project-dir analytics --profiles-dir analytics \
+	  --target-path ../build/dbt/target --log-path ../build/dbt/logs
 
 $(VENV)/.installed: docker/airflow/requirements.txt
 	uv venv -q --allow-existing --python 3.12 $(VENV)
 	VIRTUAL_ENV=$(VENV) uv pip install -q -r $< ruff==0.17.8 pytest==$(PYTEST_VERSION) --constraint $(AIRFLOW_CONSTRAINTS)
+	touch $@
+
+$(DBT_VENV)/.installed: analytics/requirements.txt
+	uv venv -q --allow-existing --python 3.12 $(DBT_VENV)
+	VIRTUAL_ENV=$(DBT_VENV) uv pip install -q -r $<
 	touch $@
 
 test-integration:
@@ -206,11 +215,13 @@ zones-load:
 # backfill run's logical date is the day it processes). The scheduler runs tasks
 # of unpaused DAGs only, so this unpauses it, which also lets catchup schedule
 # every day since start_date that has no run yet.
+# A backfill ignores the DAG's max_active_runs (its own default is 10): ten Spark drivers
+# in the scheduler ran the machine out of memory, and one day already fills the 4-core worker.
 backfill:
 	@[[ -n "$(START)" && -n "$(END)" ]] || { echo "usage: make backfill START=YYYY-MM-DD END=YYYY-MM-DD"; exit 1; }
 	$(COMPOSE_AIRFLOW) airflow dags unpause tripstream_daily
 	$(COMPOSE_AIRFLOW) airflow backfill create --dag-id tripstream_daily --from-date $(START) --to-date $(END) \
-	  $(if $(CONF),--dag-run-conf '$(CONF)')
+	  --max-active-runs 1 --reprocess-behavior failed $(if $(CONF),--dag-run-conf '$(CONF)')
 
 # The DAGs' submit settings (airflow/dags/tripstream_spark.py), for runs outside Airflow.
 SPARK_SUBMIT := $(COMPOSE_AIRFLOW) spark-submit --master spark://spark-master:7077 --deploy-mode client \
@@ -245,6 +256,26 @@ test-airflow: spark-jar
 	  --constraint $(AIRFLOW_CONSTRAINTS)
 	$(COMPOSE_AIRFLOW) env TRIPSTREAM_STACK=1 python -m pytest -q -p no:cacheprovider \
 	  -o pythonpath=/opt/airflow/dags /opt/airflow/tests/test_e2e.py
+
+# dbt build for UTC days START..END (END defaults to START) in order, as tripstream_daily's
+# dbt_build runs it; each day needs its rollups. Whole-table models rebuild every time.
+analytics:
+	@[[ -n "$(START)" ]] || { echo "usage: make analytics START=YYYY-MM-DD [END=YYYY-MM-DD]"; exit 1; }
+	d=$(START); while [[ ! "$$d" > "$(or $(END),$(START))" ]]; do \
+	  $(COMPOSE_AIRFLOW) /opt/airflow/dbt-venv/bin/dbt build --vars "{run_date: \"$$d\"}" || exit 1; \
+	  d=$$(date -u -d "$$d + 1 day" +%F); \
+	done
+
+# Rebuilds ANALYTICS_DAY (default 2025-02-10, already processed) twice; nothing may change.
+test-analytics:
+	$(COMPOSE_AIRFLOW) python -m pip install -q pytest==$(PYTEST_VERSION) "pyiceberg[pyiceberg-core]" \
+	  --constraint $(AIRFLOW_CONSTRAINTS)
+	$(COMPOSE_AIRFLOW) env TRIPSTREAM_STACK=1 $(if $(ANALYTICS_DAY),ANALYTICS_DAY=$(ANALYTICS_DAY)) \
+	  python -m pytest -q -p no:cacheprovider -o pythonpath=/opt/airflow/dags /opt/airflow/tests/test_dbt.py
+
+# bench/results/analysis/forecast.txt from the forecast models (after make analytics).
+forecast-report:
+	./scripts/forecast-report.sh
 
 # Submits ZoneMetricsJob to the compose session cluster (detached).
 run-flink: flink-jar

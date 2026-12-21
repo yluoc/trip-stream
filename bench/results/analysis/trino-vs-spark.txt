@@ -1,0 +1,14 @@
+# 2026-12-21T19:54:36Z Trino 484 vs Spark 4.1.4 (spark-sql, local[4]) on the same Iceberg table
+# query: per event_type over events_raw, event_time in [2025-02-01, 2025-03-01) UTC: count(*), sum(base_fare_cents), sum(distance_m), count(DISTINCT trip_id)
+## spark
+DriverArrived	14250196	NULL	NULL	14250196
+TripCompleted	14310202	36220462731	113723150766	14310202
+TripRequested	14309767	NULL	NULL	14309767
+TripStarted	14309955	NULL	NULL	14309955
+## trino
+DriverArrived	14250196	NULL	NULL	14250196
+TripCompleted	14310202	36220462731	113723150766	14310202
+TripRequested	14309767	NULL	NULL	14309767
+TripStarted	14309955	NULL	NULL	14309955
+## diff
+identical

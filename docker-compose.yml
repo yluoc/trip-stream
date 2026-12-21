@@ -194,6 +194,7 @@ services:
     volumes:
       - ./data/tlc:/data/tlc:ro
       - ./producer/internal/tlc/testdata:/fixtures:ro
+      - ./analytics:/opt/airflow/analytics:ro
     depends_on:
       spark-master: {condition: service_healthy}
 
@@ -202,6 +203,7 @@ services:
       context: docker/airflow
       additional_contexts:
         spark: service:spark-master
+        analytics: analytics
     image: tripstream/airflow:3.4.1
     command: ["db", "migrate"]
     environment: &airflow-env
@@ -209,6 +211,11 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://tripstream:tripstream@postgres:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+      # The project is read-only here; dbt writes its target and logs under /tmp.
+      DBT_PROJECT_DIR: /opt/airflow/analytics
+      DBT_PROFILES_DIR: /opt/airflow/analytics
+      DBT_TARGET_PATH: /tmp/dbt/target
+      DBT_LOG_PATH: /tmp/dbt/logs
       # Shared by the API server and the task runners it issues tokens to; local stack only.
       AIRFLOW__API_AUTH__JWT_SECRET: tripstream-local-jwt-secret
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
@@ -223,6 +230,7 @@ services:
       - ./spark-jobs/build/libs:/jobs:ro
       - ./data/tlc:/data/tlc:ro
       - ./producer/internal/tlc/testdata:/fixtures:ro
+      - ./analytics:/opt/airflow/analytics:ro
     depends_on:
       postgres-init: {condition: service_completed_successfully}
 
@@ -276,6 +284,22 @@ services:
       minio: {condition: service_healthy}
       cassandra: {condition: service_healthy}
       redis: {condition: service_healthy}
+
+  trino:
+    build: docker/trino
+    image: tripstream/trino:484
+    # The image sizes its heap at 80% of the memory it sees; unbounded, that is the host's.
+    mem_limit: 4g
+    ports:
+      - "8083:8080"
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/usr/lib/trino/bin/health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
 
   # Host port 8090: Airflow's API server has 8080.
   api:

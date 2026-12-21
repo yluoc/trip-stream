@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: trips
+    database: iceberg
+    schema: trips
+    tables:
+      - name: events_raw
+      - name: events_late
+      - name: zone_metrics_hourly
+  # The API's zone metadata (make zones-load), through Trino's PostgreSQL catalog.
+  - name: zones
+    database: zones
+    schema: public
+    tables:
+      - name: zones

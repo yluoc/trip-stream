@@ -1,0 +1,29 @@
+name: tripstream
+version: "1.0.0"
+profile: tripstream
+config-version: 2
+
+model-paths: [models]
+macro-paths: [macros]
+test-paths: [tests]
+# The project is mounted read-only into Airflow; outputs go where DBT_TARGET_PATH and
+# DBT_LOG_PATH point there.
+clean-targets: [target, logs]
+
+vars:
+  # Supply gap: requests per completion in a zone-hour above this, with at least
+  # gap_min_requests requests (fewer make the ratio noise). See models/marts/supply_gap_runs.sql.
+  gap_ratio: 1.5
+  gap_min_requests: 20
+  # Forecast accuracy counts zones averaging at least this many requests per hour in training.
+  forecast_min_mean_requests: 5
+
+models:
+  tripstream:
+    +schema: analytics
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+    forecast:
+      +materialized: table

@@ -9,9 +9,7 @@ import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -21,6 +19,7 @@ import java.util.concurrent.Semaphore;
 import org.apache.spark.api.java.function.ForeachPartitionFunction;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.SparkSession;
+import tripstream.tables.ServingStores;
 import tripstream.tables.Tables;
 
 /**
@@ -32,7 +31,6 @@ import tripstream.tables.Tables;
  * at Spark 3.5.
  */
 final class PublishCassandra {
-  static final String KEYSPACE = "tripstream";
   private static final int IN_FLIGHT = 64;
 
   private PublishCassandra() {}
@@ -48,12 +46,12 @@ final class PublishCassandra {
       rebuilt.add(List.of(r.getInt(0), r.<Instant>getAs(1)));
     }
     int deleted = deleteStale(s, day, rebuilt, timestamp);
-    List<String> cols = Tables.ZONE_METRICS_SCHEMA.columns().stream().map(f -> f.name()).toList();
+    int width = ServingStores.columns().size();
     String contact = s.cassandraContactPoint();
     String dc = s.cassandraDatacenter();
     rows.foreachPartition(
         (ForeachPartitionFunction<org.apache.spark.sql.Row>)
-            it -> upsert(contact, dc, cols, timestamp, it));
+            it -> upsert(contact, dc, width, timestamp, it));
     System.out.printf(
         "publish_cassandra day=%s rows=%d deleted_stale=%d timestamp=%d%n",
         day, rebuilt.size(), deleted, timestamp);
@@ -86,27 +84,20 @@ final class PublishCassandra {
   }
 
   private static void upsert(
-      String contact,
-      String dc,
-      List<String> cols,
-      long timestamp,
-      Iterator<org.apache.spark.sql.Row> rows)
+      String contact, String dc, int width, long timestamp, Iterator<org.apache.spark.sql.Row> rows)
       throws InterruptedException {
     try (CqlSession c = session(contact, dc)) {
-      List<String> withDay = new ArrayList<>(cols);
-      withDay.add("day");
-      PreparedStatement byZone = c.prepare(insert("zone_metrics_by_zone", withDay));
-      PreparedStatement byWindow = c.prepare(insert("zone_metrics_by_window", cols));
+      PreparedStatement byZone = c.prepare(ServingStores.insertByZone());
+      PreparedStatement byWindow = c.prepare(ServingStores.insertByWindow());
       Semaphore inFlight = new Semaphore(IN_FLIGHT);
       List<CompletableFuture<?>> pending = new ArrayList<>();
       while (rows.hasNext()) {
         org.apache.spark.sql.Row r = rows.next();
-        Object[] values = new Object[cols.size()];
+        Object[] values = new Object[width];
         for (int i = 0; i < values.length; i++) {
           values[i] = r.get(i);
         }
-        Object[] zoneValues = java.util.Arrays.copyOf(values, values.length + 1);
-        zoneValues[values.length] = r.<Instant>getAs(1).atOffset(ZoneOffset.UTC).toLocalDate();
+        Object[] zoneValues = ServingStores.byZoneValues(values);
         for (var st :
             List.of(
                 byZone.bind(zoneValues).setQueryTimestamp(timestamp),
@@ -128,7 +119,7 @@ final class PublishCassandra {
     return CqlSession.builder()
         .addContactPoint(new InetSocketAddress(hostPort[0], Integer.parseInt(hostPort[1])))
         .withLocalDatacenter(dc)
-        .withKeyspace(KEYSPACE)
+        .withKeyspace(ServingStores.KEYSPACE)
         .withClassLoader(cl)
         .withConfigLoader(
             DriverConfigLoader.programmaticBuilder(cl)
@@ -136,15 +127,5 @@ final class PublishCassandra {
                 .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, Duration.ofSeconds(10))
                 .build())
         .build();
-  }
-
-  private static String insert(String table, List<String> cols) {
-    return "INSERT INTO "
-        + table
-        + " ("
-        + String.join(", ", cols)
-        + ") VALUES ("
-        + String.join(", ", Collections.nCopies(cols.size(), "?"))
-        + ")";
   }
 }

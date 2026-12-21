@@ -24,6 +24,7 @@ import org.apache.iceberg.data.Record;
 import org.apache.iceberg.io.CloseableIterable;
 import org.apache.iceberg.types.Type;
 import org.apache.iceberg.types.Types;
+import tripstream.tables.ServingStores;
 import tripstream.tables.Tables;
 
 /**
@@ -158,7 +159,7 @@ final class Invariants {
     List<String> wrong = new ArrayList<>();
     newest.forEach(
         (zone, want) -> {
-          Map<String, String> h = redis.hgetall(RedisLatest.key(zone));
+          Map<String, String> h = redis.hgetall(ServingStores.redisKey(zone));
           Map<String, Object> got = h.isEmpty() ? null : fromRedis(h);
           if (!want.equals(got)) {
             wrong.add("zone " + zone + " expected " + want + " got " + got);
@@ -173,10 +174,9 @@ final class Invariants {
 
   private static Map<Key, Map<String, Object>> cassandra(Stores s, String table, List<String> v) {
     Map<Key, Map<String, Object>> rows = new TreeMap<>();
-    for (Row r :
-        s.cassandra().execute("SELECT * FROM " + CassandraUpserts.KEYSPACE + "." + table)) {
+    for (Row r : s.cassandra().execute("SELECT * FROM " + ServingStores.KEYSPACE + "." + table)) {
       Map<String, Object> m = new LinkedHashMap<>();
-      for (String c : Rows.metricColumns()) {
+      for (String c : ServingStores.columns()) {
         m.put(c, r.getObject(c));
       }
       if (r.getColumnDefinitions().contains("day")
@@ -196,7 +196,7 @@ final class Invariants {
 
   private static Map<String, Object> fromIceberg(Record r) {
     Map<String, Object> m = new LinkedHashMap<>();
-    for (String c : Rows.metricColumns()) {
+    for (String c : ServingStores.columns()) {
       Object o = r.getField(c);
       m.put(c, o instanceof OffsetDateTime t ? t.toInstant() : o);
     }
@@ -205,7 +205,7 @@ final class Invariants {
 
   private static Map<String, Object> fromReference(ZoneMetrics.Row r) {
     Map<String, Object> m = new LinkedHashMap<>();
-    List<String> cols = Rows.metricColumns();
+    List<String> cols = ServingStores.columns();
     Object[] values = Rows.metricValues(r);
     for (int i = 0; i < values.length; i++) {
       m.put(cols.get(i), values[i]);

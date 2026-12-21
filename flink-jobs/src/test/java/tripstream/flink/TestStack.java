@@ -17,6 +17,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.redpanda.RedpandaContainer;
 import tripstream.tables.Catalogs;
 import tripstream.tables.IcebergMigrate;
+import tripstream.tables.ServingStores;
 import tripstream.tables.Tables;
 
 /**
@@ -81,7 +82,7 @@ final class TestStack {
         CqlSession.builder()
             .addContactPoint(CASSANDRA.getContactPoint())
             .withLocalDatacenter(CASSANDRA.getLocalDatacenter());
-    return withKeyspace ? b.withKeyspace(CassandraUpserts.KEYSPACE).build() : b.build();
+    return withKeyspace ? b.withKeyspace(ServingStores.KEYSPACE).build() : b.build();
   }
 
   static RedisCommands<String, String> redis() {

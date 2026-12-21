@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import tripstream.tables.ServingStores;
 
 /** The compare-and-set script that keeps each zone's newest window in Redis. */
 @Tag("integration")
@@ -30,10 +31,10 @@ class RedisLatestIT {
 
   private static long write(ZoneMetrics.Row row, long version) {
     return redis.eval(
-        RedisLatest.SCRIPT,
+        ServingStores.REDIS_SCRIPT,
         ScriptOutputType.INTEGER,
-        new String[] {RedisLatest.key(row.zoneId())},
-        RedisLatest.args(row, version, TTL));
+        new String[] {ServingStores.redisKey(row.zoneId())},
+        ServingStores.redisArgs(Rows.metricValues(row), version, TTL));
   }
 
   private static ZoneMetrics.Row row(String windowStart, long requests, Long meanFare) {
@@ -43,7 +44,7 @@ class RedisLatestIT {
   }
 
   private static String requests() {
-    return redis.hget(RedisLatest.key(7), "requests");
+    return redis.hget(ServingStores.redisKey(7), "requests");
   }
 
   @Test
@@ -67,9 +68,10 @@ class RedisLatestIT {
   void aReplacementDropsMetricsThatBecameNullAndSetsTheTtl() {
     write(row("2025-01-15T13:05:00Z", 1, 10L), 1);
     write(row("2025-01-15T13:10:00Z", 1, null), 2);
-    assertThat(redis.hexists(RedisLatest.key(7), "mean_fare_cents")).isFalse();
-    assertThat(redis.hget(RedisLatest.key(7), "window_start"))
+    assertThat(redis.hexists(ServingStores.redisKey(7), "mean_fare_cents")).isFalse();
+    assertThat(redis.hget(ServingStores.redisKey(7), "window_start"))
         .isEqualTo(Long.toString(Instant.parse("2025-01-15T13:10:00Z").toEpochMilli()));
-    assertThat(redis.pttl(RedisLatest.key(7))).isBetween(TTL.toMillis() - 5_000, TTL.toMillis());
+    assertThat(redis.pttl(ServingStores.redisKey(7)))
+        .isBetween(TTL.toMillis() - 5_000, TTL.toMillis());
   }
 }

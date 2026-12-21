@@ -1,0 +1,75 @@
+"An instant, ISO-8601 in UTC, e.g. 2025-01-15T08:05:00Z."
+scalar DateTime
+"A 64-bit integer (money in cents can exceed GraphQL's 32-bit Int)."
+scalar Long
+
+type Query {
+  zone(id: Int!): Zone
+  "Zones in id order; pass endCursor as after for the next page."
+  zones(first: Int = 100, after: String): ZoneConnection!
+  "Zones ranked by a metric in one 5-minute window, highest first; placeholder zones are not ranked."
+  topZones(window: DateTime!, metric: Metric!, limit: Int = 10): [RankedZone!]!
+}
+
+type ZoneConnection {
+  nodes: [Zone!]!
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
+type Zone {
+  id: Int!
+  borough: String
+  name: String
+  serviceZone: String
+  "Ids 264 and 265 name no place: no borough, not ranked."
+  placeholder: Boolean!
+  "Newest window; null when neither Redis nor Cassandra's last two days have one."
+  live: Live
+  "Windows starting in [from, to). 5m allows 7 days, HOUR 31."
+  series(from: DateTime!, to: DateTime!, granularity: Granularity = FIVE_MINUTES): [Point!]!
+}
+
+type Live {
+  source: Source!
+  "True only from Redis; a Cassandra fallback is never fresh."
+  fresh: Boolean!
+  fallbackReason: FallbackReason
+  point: Point!
+}
+
+type RankedZone {
+  rank: Int!
+  value: Float!
+  zone: Zone!
+  point: Point!
+}
+
+type Point {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  requests: Long!
+  pickups: Long!
+  "Null for HOUR points: percentiles of windows don't make the hour's."
+  waitP50S: Int
+  waitP90S: Int
+  completions: Long!
+  demandSupplyProxyRatio: Float
+  fareSumCents: Long!
+  meanFareCents: Long
+  tipsSumCents: Long
+}
+
+enum Granularity { FIVE_MINUTES HOUR }
+enum Source { REDIS CASSANDRA }
+enum FallbackReason { REDIS_UNAVAILABLE NOT_IN_REDIS }
+enum Metric {
+  REQUESTS
+  PICKUPS
+  COMPLETIONS
+  FARE_SUM_CENTS
+  MEAN_FARE_CENTS
+  DEMAND_SUPPLY_PROXY_RATIO
+  WAIT_P50_S
+  WAIT_P90_S
+}

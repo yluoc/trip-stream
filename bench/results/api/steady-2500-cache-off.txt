@@ -1,0 +1,19 @@
+# 2026-12-21T17:48:52Z
+# cpu: AMD Ryzen 9 7845HX with Radeon Graphics, 24 threads
+# memory: 21 GiB, kernel 6.6.87.2-microsoft-standard-WSL2, docker 29.1.3
+# api: host JVM (the JDK 17 toolchain); k6 2.4.0 on the host; stores in Docker
+# replay running during the run: yes
+# steady: metadata cache off, ramp 2m to 2500 req/s, hold 10m
+requests 1505093, 2095.4/s; errors 0.000%; dropped iterations 144895; max VUs 2000
+404 no live data 2183; live answered from the Cassandra fallback 1401
+request             count        p50        p95        p99        max
+all               1505093     3.41ms  1164.47ms  1350.61ms  2206.80ms
+rest_live          451920     1.56ms  1127.10ms  1302.04ms  1995.30ms
+rest_series_5m     300273     2.40ms  1133.05ms  1308.85ms  2053.90ms
+rest_series_1h     150729     3.99ms  1139.07ms  1310.66ms  2087.82ms
+rest_top           225678     3.82ms  1220.83ms  1412.50ms  2206.80ms
+rest_zone           75381     1.00ms  1124.81ms  1306.12ms  2068.52ms
+rest_zones          75583     1.66ms  1186.53ms  1369.19ms  1999.64ms
+gql_top_live       150534     4.97ms  1214.40ms  1406.08ms  2009.19ms
+gql_zone_series     74990     3.89ms  1227.23ms  1416.57ms  2008.75ms
+## dependency latency (successful calls, histogram bucket upper bounds)

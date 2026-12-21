@@ -57,6 +57,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import tripstream.events.TripCompleted;
 import tripstream.tables.Catalogs;
 import tripstream.tables.IcebergMigrate;
+import tripstream.tables.ServingStores;
 import tripstream.tables.Tables;
 
 /**
@@ -674,7 +675,7 @@ class FailureSuite {
         CqlSession.builder()
             .addContactPoint(new InetSocketAddress("localhost", 9042))
             .withLocalDatacenter("datacenter1");
-    return withKeyspace ? b.withKeyspace(CassandraUpserts.KEYSPACE).build() : b.build();
+    return withKeyspace ? b.withKeyspace(ServingStores.KEYSPACE).build() : b.build();
   }
 
   private static String submit(String jar, String savepoint, List<String> args) throws Exception {

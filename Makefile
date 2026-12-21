@@ -31,8 +31,8 @@ HOST_ARGS := --jdbc-uri jdbc:postgresql://localhost:5432/iceberg_catalog --s3-en
 
 .PHONY: lint test test-integration tlc-data tlc-lock tlc-report fixture golden \
         up down topic schemas-register schemas-check replay measure-lateness \
-        iceberg-migrate cassandra-migrate pg-migrate run-flink flink-jar spark-jar freshness-jar test-failure \
-        backfill test-airflow bench-batch test-rules
+        iceberg-migrate cassandra-migrate pg-migrate run-flink flink-jar spark-jar freshness-jar api-jar test-failure \
+        backfill test-airflow bench-batch test-rules zones-load bench-api
 
 lint: $(VENV)/.installed
 	@out=$$(cd producer && gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
@@ -87,7 +87,7 @@ golden:
 # dev-container mode turns topic auto-create on; topics come from `make topic` only.
 # The jar directory is bind-mounted into Flink; build it first so Docker
 # doesn't create it as root.
-up: flink-jar spark-jar freshness-jar
+up: flink-jar spark-jar freshness-jar api-jar
 	docker compose up -d --build --wait
 	$(RPK) cluster config set auto_create_topics_enabled false
 	# Per-group lag series (redpanda_kafka_consumer_group_lag_*) for the lag alert.
@@ -185,6 +185,22 @@ spark-jar:
 
 freshness-jar:
 	$(GRADLE) :freshness:shadowJar
+
+api-jar:
+	$(GRADLE) :api:bootJar
+
+# Without RATE, the knee search (bench/results/api/knee.txt); with RATE (below the knee), 10-minute
+# holds with the metadata cache on and off. Needs the stack, cassandra-migrate, zones-load and the
+# streamed days in DAYS of api/src/bench/k6/api.js.
+bench-api: api-jar
+	./scripts/bench-api.sh $(if $(RATE),steady $(RATE),knee "$(or $(KNEE_RATES),1000 1500 2000 2500 3000 3500 4000)")
+
+# The API creates the zones table (Flyway) when it starts, so this runs after make up.
+zones-load:
+	./scripts/tlc-data.sh verify 2025-01
+	docker compose cp scripts/zones-load.sql postgres:/tmp/zones-load.sql
+	docker compose exec -T postgres psql -U tripstream -d zones -v ON_ERROR_STOP=1 \
+	  -f /tmp/zones-load.sql < data/tlc/taxi_zone_lookup.csv
 
 # Runs tripstream_daily for UTC days START..END (both inclusive: a scheduled or
 # backfill run's logical date is the day it processes). The scheduler runs tasks

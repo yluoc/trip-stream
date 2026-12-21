@@ -83,12 +83,6 @@ public final class Rows {
     };
   }
 
-  public static java.util.List<String> metricColumns() {
-    return Tables.ZONE_METRICS_SCHEMA.columns().stream()
-        .map(org.apache.iceberg.types.Types.NestedField::name)
-        .toList();
-  }
-
   private static TimestampData ts(Instant i) {
     return TimestampData.fromInstant(i);
   }

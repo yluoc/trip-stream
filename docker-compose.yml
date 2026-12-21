@@ -159,7 +159,7 @@ services:
       - sh
       - -c
       - |
-        for db in airflow tripstream; do
+        for db in airflow tripstream zones; do
           echo "SELECT 'CREATE DATABASE $$db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '$$db')\gexec" |
             psql -h postgres -U tripstream -d iceberg_catalog -v ON_ERROR_STOP=1
         done
@@ -276,6 +276,26 @@ services:
       minio: {condition: service_healthy}
       cassandra: {condition: service_healthy}
       redis: {condition: service_healthy}
+
+  # Host port 8090: Airflow's API server has 8080.
+  api:
+    build:
+      context: docker/api
+      additional_contexts:
+        jar: api/build/libs
+    ports:
+      - "8090:8080"
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+      cassandra: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    # Liveness, not readiness: readiness needs the Cassandra tables and the zone metadata,
+    # which make cassandra-migrate and make zones-load create after make up.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/liveness"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
   prometheus:
     image: prom/prometheus:v3.17.0

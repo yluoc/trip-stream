@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: tripstream-api
+  datasource:
+    url: jdbc:postgresql://postgres:5432/zones
+    username: tripstream
+    password: tripstream
+    # Timeouts here and below: DESIGN.md (API).
+    hikari:
+      maximum-pool-size: 4
+      connection-timeout: 1000
+      data-source-properties:
+        options: -c statement_timeout=1000
+  data:
+    redis:
+      host: redis
+      port: 6379
+      timeout: 100ms
+      connect-timeout: 500ms
+  graphql:
+    path: /graphql
+  jackson:
+    default-property-inclusion: always
+  mvc:
+    problemdetails:
+      enabled: true
+
+tripstream:
+  zones-refresh: 5m
+  cassandra:
+    contact-point: cassandra:9042
+    datacenter: datacenter1
+    request-timeout: 500ms
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+      group:
+        # Redis is left out: live falls back to Cassandra without it. Postgres (db) too: the
+        # endpoints read zones from the cache, and zones is DOWN until it holds them.
+        readiness:
+          include: readinessState, zones, cassandra
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  observations:
+    key-values:
+      application: tripstream-api

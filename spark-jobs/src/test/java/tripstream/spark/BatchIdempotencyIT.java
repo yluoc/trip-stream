@@ -26,6 +26,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tripstream.tables.IcebergMigrate;
+import tripstream.tables.ServingStores;
 import tripstream.tables.Tables;
 
 /**
@@ -106,7 +107,7 @@ class BatchIdempotencyIT {
         CqlSession.builder()
             .addContactPoint(CASSANDRA.getContactPoint())
             .withLocalDatacenter(CASSANDRA.getLocalDatacenter());
-    return withKeyspace ? b.withKeyspace(PublishCassandra.KEYSPACE).build() : b.build();
+    return withKeyspace ? b.withKeyspace(ServingStores.KEYSPACE).build() : b.build();
   }
 
   private static List<String> rows(TableIdentifier id) {

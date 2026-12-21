@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.shadow) apply false
+    alias(libs.plugins.spring.boot) apply false
 }
 
 val gjf = libs.versions.google.java.format.get()

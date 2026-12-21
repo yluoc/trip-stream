@@ -4,7 +4,9 @@ A streaming and batch pipeline over NYC TLC High Volume For-Hire Vehicle trip re
 
 `flink-jobs/` is a Flink job that dedupes those events, computes per-zone 5-minute demand and supply-proxy metrics, and writes `trips.events_raw`, `trips.zone_metrics_5m` and `trips.events_late` to Iceberg (JDBC catalog in Postgres, data on MinIO). It also serves the metrics from Cassandra (a zone's series; all zones in a window) and Redis (each zone's latest window).
 
-Requires Go (version in `producer/go.mod`), JDK 17 and Docker.
+`spark-jobs/` holds the batch side, run by Airflow (`airflow/dags/`) on a Spark standalone cluster. `tripstream_bootstrap` loads whole TLC months into `events_raw` with the replayer's derivation rules. `tripstream_daily` waits for each UTC day to close, then rebuilds its 5-minute metrics from `events_raw` and `events_late`, checks them against what Flink wrote (counts in Postgres `dq_results`), builds hourly and daily rollups, republishes the day to Cassandra, and compacts and expires the Iceberg tables.
+
+Requires Go (version in `producer/go.mod`), JDK 17, Docker and [uv](https://docs.astral.sh/uv/) (for ruff and the DAG tests).
 
 ```sh
 make tlc-data MONTHS=2025-01,2025-02          # download into data/tlc/ and check tlc-data.lock
@@ -13,10 +15,14 @@ make run-flink                                # submit the zone-metrics job (UI 
 make replay MONTHS=2025-01 SPEED=60           # 60x real time; SPEED=0 is as fast as possible
 make replay MONTHS=2025-01 REPLAY_ARGS=-default-disorder   # the disorder profile the job is tuned for
 make measure-lateness DAY=2025-01-15          # per-partition lateness of one replayed day
+make pg-migrate                               # dq_results and rebuild baselines (Postgres db tripstream)
+make backfill START=2025-01-01 END=2025-01-31 # tripstream_daily for those UTC days (Airflow UI on :8080)
+make bench-batch                              # bootstrap every month in data/tlc, then one rebuild and maintenance
 make lint test test-integration
+make test-airflow                             # DAG end to end on the running stack
 make down test-failure                        # failure suite on its own copy of the stack (~45 min)
 ```
 
-Replay metrics are served on `:9464/metrics`. Cleaning counts per month: `bench/results/tlc/cleaning.txt`. Failure and recovery results: `bench/results/failure.txt`.
+Replay metrics are served on `:9464/metrics`. Cleaning counts per month: `bench/results/tlc/cleaning.txt`. Failure and recovery results: `bench/results/failure.txt`. Batch runtimes: `bench/results/batch/`.
 
 Data: [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), HVFHV 2025-01 and 2025-02, Uber (HV0003) rows only.

@@ -11,4 +11,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("events", "flink-jobs")
+include("events", "tables", "flink-jobs", "spark-jobs")

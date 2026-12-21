@@ -1,4 +1,4 @@
-package tripstream.flink;
+package tripstream.tables;
 
 import static org.apache.iceberg.types.Types.NestedField.optional;
 import static org.apache.iceberg.types.Types.NestedField.required;
@@ -15,18 +15,23 @@ import org.apache.iceberg.catalog.Catalog;
 import org.apache.iceberg.catalog.Namespace;
 import org.apache.iceberg.catalog.SupportsNamespaces;
 import org.apache.iceberg.catalog.TableIdentifier;
+import org.apache.iceberg.types.Type;
 import org.apache.iceberg.types.Types;
 
 /** Table definitions. Created only by {@link IcebergMigrate}, never by the job. */
 public final class Tables {
-  static final Namespace NAMESPACE = Namespace.of("trips");
+  public static final Namespace NAMESPACE = Namespace.of("trips");
   public static final TableIdentifier EVENTS_RAW = TableIdentifier.of(NAMESPACE, "events_raw");
   public static final TableIdentifier EVENTS_LATE = TableIdentifier.of(NAMESPACE, "events_late");
   public static final TableIdentifier ZONE_METRICS_5M =
       TableIdentifier.of(NAMESPACE, "zone_metrics_5m");
+  public static final TableIdentifier ZONE_METRICS_HOURLY =
+      TableIdentifier.of(NAMESPACE, "zone_metrics_hourly");
+  public static final TableIdentifier ZONE_METRICS_DAILY =
+      TableIdentifier.of(NAMESPACE, "zone_metrics_daily");
 
   /** Columns shared by events_raw and events_late: the envelope plus every payload field. */
-  static final Schema EVENT_SCHEMA =
+  public static final Schema EVENT_SCHEMA =
       new Schema(
           required(1, "event_id", Types.StringType.get()),
           required(2, "trip_id", Types.StringType.get()),
@@ -45,7 +50,7 @@ public final class Tables {
           optional(15, "tips_cents", Types.LongType.get()),
           optional(16, "driver_pay_cents", Types.LongType.get()));
 
-  static final Schema ZONE_METRICS_SCHEMA =
+  public static final Schema ZONE_METRICS_SCHEMA =
       new Schema(
           java.util.List.of(
               required(1, "zone_id", Types.IntegerType.get()),
@@ -61,6 +66,30 @@ public final class Tables {
               optional(11, "mean_fare_cents", Types.LongType.get()),
               optional(12, "tips_sum_cents", Types.LongType.get())),
           Set.of(1, 2));
+
+  /**
+   * Rollups of the rebuilt 5-minute rows (spark-jobs). Additive metrics only: a coarser wait
+   * percentile cannot be derived from finer ones, and nothing reads one yet.
+   */
+  public static final Schema ZONE_METRICS_HOURLY_SCHEMA =
+      rollup("hour_start", Types.TimestampType.withZone());
+
+  public static final Schema ZONE_METRICS_DAILY_SCHEMA = rollup("day", Types.DateType.get());
+
+  private static Schema rollup(String period, Type periodType) {
+    return new Schema(
+        java.util.List.of(
+            required(1, "zone_id", Types.IntegerType.get()),
+            required(2, period, periodType),
+            required(3, "requests", Types.LongType.get()),
+            required(4, "pickups", Types.LongType.get()),
+            required(5, "completions", Types.LongType.get()),
+            optional(6, "demand_supply_proxy_ratio", Types.DoubleType.get()),
+            required(7, "fare_sum_cents", Types.LongType.get()),
+            optional(8, "mean_fare_cents", Types.LongType.get()),
+            optional(9, "tips_sum_cents", Types.LongType.get())),
+        Set.of(1, 2));
+  }
 
   private Tables() {}
 
@@ -114,6 +143,25 @@ public final class Tables {
           .create();
     }
     converge(catalog.loadTable(ZONE_METRICS_5M), metrics, ZONE_METRICS_SCHEMA);
+
+    // Rewritten a day at a time by spark-jobs, never streamed: plain copy-on-write tables.
+    if (!catalog.tableExists(ZONE_METRICS_HOURLY)) {
+      catalog
+          .buildTable(ZONE_METRICS_HOURLY, ZONE_METRICS_HOURLY_SCHEMA)
+          .withPartitionSpec(
+              PartitionSpec.builderFor(ZONE_METRICS_HOURLY_SCHEMA).day("hour_start").build())
+          .withProperties(common)
+          .create();
+    }
+    converge(catalog.loadTable(ZONE_METRICS_HOURLY), common, ZONE_METRICS_HOURLY_SCHEMA);
+    // About 265 rows a day: unpartitioned, so a year is a handful of files rather than 365.
+    if (!catalog.tableExists(ZONE_METRICS_DAILY)) {
+      catalog
+          .buildTable(ZONE_METRICS_DAILY, ZONE_METRICS_DAILY_SCHEMA)
+          .withProperties(common)
+          .create();
+    }
+    converge(catalog.loadTable(ZONE_METRICS_DAILY), common, ZONE_METRICS_DAILY_SCHEMA);
   }
 
   private static Map<String, String> with(Map<String, String> base, String key, String value) {

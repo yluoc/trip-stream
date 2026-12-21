@@ -5,6 +5,8 @@ iceberg = "1.12.0"
 # Flink 2.3.1's flink-avro is built against Avro 1.11.4; the generated classes must match.
 avro = "1.11.4"
 hadoop = "3.4.3"
+# Iceberg 1.12 ships runtimes up to Spark 4.1; Scala 2.13 is the only build of Spark 4.
+spark = "4.1.4"
 postgres = "42.7.15"
 cassandra-driver = "4.19.4"
 lettuce = "7.9.0.RELEASE"
@@ -27,6 +29,10 @@ flink-metrics-prometheus = { module = "org.apache.flink:flink-metrics-prometheus
 flink-test-utils = { module = "org.apache.flink:flink-test-utils", version.ref = "flink" }
 flink-runtime = { module = "org.apache.flink:flink-runtime", version.ref = "flink" }
 iceberg-flink-runtime = { module = "org.apache.iceberg:iceberg-flink-runtime-2.3", version.ref = "iceberg" }
+iceberg-core = { module = "org.apache.iceberg:iceberg-core", version.ref = "iceberg" }
+iceberg-aws = { module = "org.apache.iceberg:iceberg-aws", version.ref = "iceberg" }
+iceberg-spark-runtime = { module = "org.apache.iceberg:iceberg-spark-runtime-4.1_2.13", version.ref = "iceberg" }
+spark-sql = { module = "org.apache.spark:spark-sql_2.13", version.ref = "spark" }
 iceberg-aws-bundle = { module = "org.apache.iceberg:iceberg-aws-bundle", version.ref = "iceberg" }
 hadoop-client-api = { module = "org.apache.hadoop:hadoop-client-api", version.ref = "hadoop" }
 hadoop-client-runtime = { module = "org.apache.hadoop:hadoop-client-runtime", version.ref = "hadoop" }

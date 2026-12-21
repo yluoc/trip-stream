@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.OffsetSpec;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -53,6 +54,9 @@ import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.ComposeContainer;
 import org.testcontainers.containers.ContainerState;
 import org.testcontainers.containers.wait.strategy.Wait;
+import tripstream.tables.Catalogs;
+import tripstream.tables.IcebergMigrate;
+import tripstream.tables.Tables;
 
 /**
  * Failure and recovery on the real stack: docker-compose.yml started by Testcontainers, the job
@@ -114,7 +118,12 @@ class FailureSuite {
           .as("library that belongs in the image's lib/")
           .isEmpty();
     }
-    stack = new ComposeContainer(new File("../docker-compose.yml")).withBuild(true);
+    // The streaming stack only; Spark and Airflow are not under test here.
+    stack =
+        new ComposeContainer(new File("../docker-compose.yml"))
+            .withServices(
+                Stream.concat(SERVICES.stream(), Stream.of("taskmanager")).toArray(String[]::new))
+            .withBuild(true);
     for (String s : SERVICES) {
       stack.waitingFor(s, Wait.forHealthcheck().withStartupTimeout(Duration.ofMinutes(5)));
     }

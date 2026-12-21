@@ -140,15 +140,126 @@ services:
       retries: 30
 
   taskmanager:
-    # Same build as the jobmanager, so compose never tries to pull this local tag.
-    build: docker/flink
+    # Built by the jobmanager service: several services building one tag race.
     image: tripstream/flink:2.3.1
+    pull_policy: never
     command: taskmanager
     environment: *flink-env
     ports:
       - "9250:9249"
     depends_on:
       jobmanager: {condition: service_healthy}
+
+  # Creates the airflow and tripstream databases next to iceberg_catalog; re-runnable.
+  postgres-init:
+    image: postgres:18.7-alpine
+    environment:
+      PGPASSWORD: tripstream
+    command:
+      - sh
+      - -c
+      - |
+        for db in airflow tripstream; do
+          echo "SELECT 'CREATE DATABASE $$db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '$$db')\gexec" |
+            psql -h postgres -U tripstream -d iceberg_catalog -v ON_ERROR_STOP=1
+        done
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  spark-master:
+    build: docker/spark
+    image: tripstream/spark:4.1.4
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+    ports:
+      - "8082:8080"
+    healthcheck:
+      # RPC binds the container's address; the UI (0.0.0.0) comes up after it.
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  spark-worker:
+    image: tripstream/spark:4.1.4
+    pull_policy: never
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_WORKER_CORES: "4"
+      SPARK_WORKER_MEMORY: 3g
+    # Executor heap is SPARK_WORKER_MEMORY; the rest is off-heap, the worker JVM and page cache.
+    mem_limit: 4500m
+    volumes:
+      - ./data/tlc:/data/tlc:ro
+      - ./producer/internal/tlc/testdata:/fixtures:ro
+    depends_on:
+      spark-master: {condition: service_healthy}
+
+  airflow-init:
+    build:
+      context: docker/airflow
+      additional_contexts:
+        spark: service:spark-master
+    image: tripstream/airflow:3.4.1
+    command: ["db", "migrate"]
+    environment: &airflow-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://tripstream:tripstream@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+      # Shared by the API server and the task runners it issues tokens to; local stack only.
+      AIRFLOW__API_AUTH__JWT_SECRET: tripstream-local-jwt-secret
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+      AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+      AIRFLOW_CONN_SPARK_DEFAULT: '{"conn_type": "spark", "host": "spark://spark-master", "port": 7077, "extra": {"deploy-mode": "client"}}'
+    volumes: &airflow-volumes
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./airflow/tests:/opt/airflow/tests:ro
+      - ./spark-jobs/build/libs:/jobs:ro
+      - ./data/tlc:/data/tlc:ro
+      - ./producer/internal/tlc/testdata:/fixtures:ro
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+
+  airflow-apiserver:
+    image: tripstream/airflow:3.4.1
+    pull_policy: never
+    command: ["api-server"]
+    environment: *airflow-env
+    volumes: *airflow-volumes
+    ports:
+      - "8080:8080"
+    depends_on: &airflow-depends
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/api/v2/version"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # With LocalExecutor tasks run here, so this container is also the Spark driver.
+  airflow-scheduler:
+    image: tripstream/airflow:3.4.1
+    pull_policy: never
+    command: ["scheduler"]
+    environment: *airflow-env
+    volumes: *airflow-volumes
+    depends_on: *airflow-depends
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8974/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  airflow-dag-processor:
+    image: tripstream/airflow:3.4.1
+    pull_policy: never
+    command: ["dag-processor"]
+    environment: *airflow-env
+    volumes: *airflow-volumes
+    depends_on: *airflow-depends
 
 volumes:
   redpanda:

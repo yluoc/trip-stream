@@ -19,6 +19,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
+      - uses: astral-sh/setup-uv@v10
       - run: make lint
 
   unit:
@@ -34,6 +35,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
+      - uses: astral-sh/setup-uv@v10
       - run: make test
 
   integration:

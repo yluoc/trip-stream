@@ -15,6 +15,9 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.redpanda.RedpandaContainer;
+import tripstream.tables.Catalogs;
+import tripstream.tables.IcebergMigrate;
+import tripstream.tables.Tables;
 
 /**
  * The compose services as Testcontainers, started once per test JVM (Ryuk removes them at exit).

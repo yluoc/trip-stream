@@ -3,6 +3,7 @@ package tripstream.flink;
 import java.time.Duration;
 import java.util.Map;
 import org.apache.flink.util.ParameterTool;
+import tripstream.tables.Catalogs;
 
 /**
  * Connection settings. Defaults are the docker-compose service addresses, as seen from inside the
@@ -35,13 +36,7 @@ public record JobSettings(
         p.get("registry-url", "http://redpanda:8081"),
         p.get("topic", "trip-events"),
         p.get("group-id", "zone-metrics"),
-        Catalogs.properties(
-            p.get("jdbc-uri", "jdbc:postgresql://postgres:5432/iceberg_catalog"),
-            p.get("jdbc-user", "tripstream"),
-            p.get("jdbc-password", "tripstream"),
-            p.get("s3-endpoint", "http://minio:9000"),
-            p.get("s3-access-key", "minioadmin"),
-            p.get("s3-secret-key", "minioadmin")),
+        Catalogs.fromOptions(p.toMap()),
         Duration.ofSeconds(p.getLong("checkpoint-interval-s", 60)),
         false,
         p.get("cassandra", "cassandra:9042"),

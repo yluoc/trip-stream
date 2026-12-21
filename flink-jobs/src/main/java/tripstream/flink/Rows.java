@@ -12,6 +12,7 @@ import org.apache.iceberg.flink.FlinkSchemaUtil;
 import tripstream.events.TripCompleted;
 import tripstream.events.TripEvent;
 import tripstream.events.TripStarted;
+import tripstream.tables.Tables;
 
 /** Conversions to Iceberg rows, in the column order of {@link Tables}. */
 public final class Rows {

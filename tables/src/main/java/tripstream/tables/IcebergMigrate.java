@@ -1,4 +1,4 @@
-package tripstream.flink;
+package tripstream.tables;
 
 import java.net.URI;
 import java.util.Map;
@@ -19,8 +19,7 @@ public final class IcebergMigrate {
   private IcebergMigrate() {}
 
   public static void main(String[] args) {
-    JobSettings s = JobSettings.fromArgs(args);
-    run(s.catalog());
+    run(Catalogs.fromOptions(Catalogs.options(args)));
   }
 
   public static void run(Map<String, String> catalog) {
@@ -28,7 +27,7 @@ public final class IcebergMigrate {
     Tables.ensure(Catalogs.load(catalog));
   }
 
-  static void createBuckets(Map<String, String> p) {
+  public static void createBuckets(Map<String, String> p) {
     try (S3Client s3 =
         S3Client.builder()
             .endpointOverride(URI.create(p.get("s3.endpoint")))

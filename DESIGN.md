@@ -29,6 +29,8 @@ Flink, Spark and Trino share one Iceberg JDBC catalog (Postgres) with data on Mi
 | Redpanda / Postgres | v26.3.2 / 18.7 | |
 | Cassandra / Redis | 5.0.9 / 8.12.2 | Cassandra 6.0 is alpha |
 | MinIO | 2025-10-15, built in `docker/minio` | upstream stopped publishing images; the alternative was a third-party fork |
+| Spark | 4.1.4, Scala 2.13, standalone | the newest line Iceberg 1.12 ships a runtime for |
+| Airflow | 3.4.1, LocalExecutor, provider apache-spark 6.4.0 | installed against the official constraints file |
 
 ## Flink session mode
 Jobs are submitted to a long-running cluster and upgraded by stop-with-savepoint and resubmit. Lost: application mode, which rebuilds containers per upgrade for isolation that doesn't matter on one machine. The JDBC driver, Iceberg, Hadoop and the AWS SDK live in the image's lib/, not the job jar: loaded per job, the driver broke every later job on the TaskManager, and their JVM-lifetime threads pinned each job's classes (~120 MB of metaspace per submission or restart). Lost: per-job library versions; the image and `gradle/libs.versions.toml` must move together.
@@ -58,6 +60,16 @@ The source sets `metadata.recovery.strategy=none`. With the Kafka 4 default, a c
 To add a metric: add it as a nullable field to the accumulator, row and store schemas; run `make iceberg-migrate` and the CQL migration (`ADD IF NOT EXISTS`) while the old job runs, which keeps working because every sink writes its own column list by name; then stop with a savepoint and start the new job from it. Flink's POJO serializer restores old state through the no-arg constructor, so the field is null for windows open at the upgrade rather than a partial sum. Lost: the job adding columns itself, which needs DDL rights in production and turns a deploy into a schema change.
 
 Restorable from a savepoint: added accumulator fields, row components and operators. A fresh start (or State Processor API) is needed for a changed uid, key type, window or state type, removed state, or a required column.
+
+## Batch: Spark in client mode from Airflow
+Tasks call spark-submit in client mode, so the driver runs inside the task on the scheduler container, which carries the Spark image's Java, Spark and catalog jars. Lost: cluster mode, where Airflow polls the master for driver state and the driver's log stays on the worker. Cassandra writes use the Java driver from `foreachPartition`: the Spark Cassandra Connector stops at Spark 3.5. Lost: the connector's write tuning; prepared upserts with 64 in flight per partition are enough for a day's 76k rows.
+
+## Daily correction
+A `tripstream_daily` run processes UTC day D = `data_interval_start` (CronDataIntervalTimetable, since Airflow 3's `@daily` has no data interval). The sensor waits until `events_raw` holds an event at or after D+1 01:01, i.e. the watermark is past D+1 01:00 (above). The last bootstrapped day before the stream starts has nothing after it and never closes that way; `skip_closure_check` is for such days.
+
+`rebuild_day` replaces D's `zone_metrics_5m` rows with metrics from `events_raw ∪ events_late`, deduped on event_id, as one overwrite-by-filter commit. A re-run writes identical rows in a new overwrite commit, and `bootstrap` overwrites only rows whose trip_id carries its file's hash, so re-running either is safe (`BatchIdempotencyIT`). Before D's first rebuild, the 5m snapshot id goes to Postgres `rebuild_baselines`; `parity_check` compares the rebuild with that snapshot, not with the previous rebuild. Each difference is a changed window or one only one side has; one explained by an `events_late` event in that window is expected, any other fails the run before anything is published. Counts per category go to `dq_results`. The Cassandra publish deletes D's keys that the rebuild doesn't have, then upserts, all at one wall-clock timestamp, which is newer than the stream's writes to a closed day.
+
+Maintenance compacts each table's day (sort on the time column for the streamed tables, which also applies the 5m table's equality deletes), rewrites manifests, and expires snapshots older than 2 days for the streamed tables (a commit per checkpoint is ~8,600 a day; rebuilds read data, not history, and a baseline is used within the same run) and 14 days for the rollups. Orphan files older than 3 days are removed, well past any open Flink checkpoint or bootstrap, listed through S3FileIO since the image has no Hadoop S3 filesystem. Lost: one long history for audit, which Iceberg's time travel would make costly to plan against.
 
 ## Failure testing
 `make test-failure` runs docker-compose.yml under Testcontainers, replays 2025-01-15 with the default disorder, and kills the TaskManager 10 times, restarts Redpanda, stops Cassandra and Redis for 60 s each, and upgrades through a savepoint from `UPGRADE_FROM`. After each scenario it drains the job and checks every store against a reference rebuilt from the topic (`bench/results/failure.txt`).

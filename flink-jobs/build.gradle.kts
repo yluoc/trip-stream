@@ -22,6 +22,7 @@ val flinkProvided =
 
 dependencies {
     implementation(project(":events"))
+    implementation(project(":tables"))
     // Provided by the Flink image at runtime.
     flinkProvided.forEach {
         compileOnly(it)
@@ -55,13 +56,6 @@ tasks.shadowJar {
     archiveClassifier = "all"
     mergeServiceFiles()
     isZip64 = true
-}
-
-tasks.register<JavaExec>("icebergMigrate") {
-    description = "Creates the Iceberg namespace and tables if they do not exist."
-    // Runs outside the cluster, so it also needs the Flink classes the image provides.
-    classpath = sourceSets["main"].runtimeClasspath + configurations["compileClasspath"]
-    mainClass = "tripstream.flink.IcebergMigrate"
 }
 
 tasks.register<Test>("failureTest") {

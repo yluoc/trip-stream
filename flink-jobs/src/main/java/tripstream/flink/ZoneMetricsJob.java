@@ -24,6 +24,7 @@ import org.apache.iceberg.flink.FlinkSchemaUtil;
 import org.apache.iceberg.flink.sink.IcebergSink;
 import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import tripstream.events.TripEvent;
+import tripstream.tables.Tables;
 
 /**
  * trip-events → per-partition lateness → dedupe → per-zone 5-minute windows → Iceberg (events_raw,
@@ -192,7 +193,7 @@ public final class ZoneMetricsJob {
       boolean upsert) {
     IcebergSink.Builder b =
         IcebergSink.forRowData(rows)
-            .tableLoader(Catalogs.tableLoader(s.catalog(), table))
+            .tableLoader(FlinkCatalogs.tableLoader(s.catalog(), table))
             // Write the columns this build knows, by name, rather than whatever the table has
             // now: a migration can then add an optional column while this job keeps running.
             .resolvedSchema(FlinkSchemaUtil.toResolvedSchema(schema))

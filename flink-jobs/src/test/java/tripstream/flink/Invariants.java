@@ -24,6 +24,7 @@ import org.apache.iceberg.data.Record;
 import org.apache.iceberg.io.CloseableIterable;
 import org.apache.iceberg.types.Type;
 import org.apache.iceberg.types.Types;
+import tripstream.tables.Tables;
 
 /**
  * The end-to-end invariant, checked after every integration and failure scenario. Given what is in

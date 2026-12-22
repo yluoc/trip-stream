@@ -14,10 +14,14 @@ jobs:
         with:
           go-version-file: producer/go.mod
           cache-dependency-path: producer/go.sum
+      # Gradle runs on the last JDK listed (21): Spotless only runs google-java-format 1.29+ on
+      # JVM 21. The build still compiles with the JDK 17 toolchain.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: |
+            17
+            21
       - uses: gradle/actions/setup-gradle@v6
       - uses: astral-sh/setup-uv@v10.4.2
       - run: make lint

@@ -10,8 +10,7 @@ import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 public final class Watermarks {
   /**
    * Covers all on-time disorder measured per partition on a real day with the default disorder
-   * profile: p99.5 is 56 s and on-time delays never exceed 60 s. See
-   * bench/results/flink/lateness.txt and DESIGN.md.
+   * profile (2025-01-15): p99.5 is 56 s and on-time delays never exceed 60 s. See DESIGN.md.
    */
   public static final Duration OUT_OF_ORDERNESS = Duration.ofSeconds(60);
 

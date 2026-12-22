@@ -1,7 +1,0 @@
-# make bench-batch, 2026-12-21T13:55:04Z
-# host: AMD Ryzen 9 7845HX with Radeon Graphics, 24 CPUs, 21 GiB RAM, 6.6.87.2-microsoft-standard-WSL2
-# spark: standalone, 1 worker (4 cores, 3g executor), driver 1g in airflow-scheduler; MinIO and Postgres from docker-compose.yml
-bootstrap file=fhvhv_tripdata_2025-01.parquet rows=20405666 trips=15228674 events=60856122 input_bytes=491076642 output_bytes=909973074 operation=overwrite seconds=101.2
-spark_submit_wall_seconds=105
-bootstrap file=fhvhv_tripdata_2025-02.parquet rows=19339461 trips=14303860 events=57155767 input_bytes=461632254 output_bytes=856334903 operation=overwrite seconds=91.8
-spark_submit_wall_seconds=96

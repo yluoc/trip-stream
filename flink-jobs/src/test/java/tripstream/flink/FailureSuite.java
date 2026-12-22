@@ -64,7 +64,7 @@ import tripstream.tables.Tables;
  * Failure and recovery on the real stack: docker-compose.yml started by Testcontainers, the job
  * submitted to its Flink session cluster, and a real day (2025-01-15, default disorder) replayed by
  * the Go replayer while processes are killed or stopped. After each scenario the job is drained and
- * {@link Invariants#check} must find nothing. Results go to bench/results/failure.txt.
+ * {@link Invariants#check} must find nothing. Results go to build/failure.txt.
  *
  * <p>Needs the compose host ports free (no {@code make up} stack), data/tlc 2025-01, and the replay
  * binary and job jar that {@code make test-failure} builds.
@@ -90,7 +90,7 @@ class FailureSuite {
 
   private static final Path SPARK_JAR = Path.of("../spark-jobs/build/libs/spark-jobs-all.jar");
 
-  private static final Path RESULTS = Path.of("../bench/results/failure.txt");
+  private static final Path RESULTS = Path.of("../build/failure.txt");
   private static final String BOOTSTRAP = "localhost:19092";
   private static final String REGISTRY = "http://localhost:18081";
   private static final String FLINK = "http://localhost:8081";
@@ -171,6 +171,7 @@ class FailureSuite {
             .forEach(l -> byScenario.put(l.split(" ")[0], l));
       }
       RESULT_LINES.forEach(l -> byScenario.put(l.split(" ")[0], l));
+      Files.createDirectories(RESULTS.getParent());
       Files.writeString(RESULTS, header() + String.join("\n", byScenario.values()) + "\n");
     }
     if (stack != null) {

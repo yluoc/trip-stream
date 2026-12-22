@@ -2,7 +2,6 @@ SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
 
 MONTHS ?= 2025-01,2025-02
-DAY ?= 2025-01-15
 SPEED ?= 0
 REPLAY_ARGS ?=
 TOPIC ?= trip-events
@@ -30,11 +29,11 @@ DBT_VENV := build/dbt-venv
 # Host-side addresses of the compose services, for tools run outside the network.
 HOST_ARGS := --jdbc-uri jdbc:postgresql://localhost:5432/iceberg_catalog --s3-endpoint http://localhost:9000
 
-.PHONY: lint test test-integration tlc-data tlc-lock tlc-report fixture golden \
-        up down topic schemas-register schemas-check replay measure-lateness \
+.PHONY: lint test test-integration tlc-data tlc-lock fixture golden \
+        up down topic schemas-register schemas-check replay \
         iceberg-migrate cassandra-migrate pg-migrate run-flink flink-jar spark-jar freshness-jar api-jar test-failure \
-        backfill test-airflow bench-batch test-rules zones-load bench-api \
-        analytics test-analytics forecast-report trino-bench docs-check
+        backfill test-airflow test-rules zones-load \
+        analytics test-analytics
 
 lint: $(VENV)/.installed
 	@out=$$(cd producer && gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
@@ -74,14 +73,6 @@ tlc-data:
 # Records new files in tlc-data.lock. Review the diff before committing it.
 tlc-lock:
 	./scripts/tlc-data.sh lock $(MONTHS)
-
-tlc-report: tlc-data
-	mkdir -p bench/results/tlc
-	{ for m in $(subst $(comma), ,$(MONTHS)); do \
-	    echo "== $$m"; \
-	    (cd producer && go run ./cmd/replay -dry-run -metrics-addr= ../data/tlc/fhvhv_tripdata_$$m.parquet); \
-	  done; } > bench/results/tlc/cleaning.txt
-	cat bench/results/tlc/cleaning.txt
 
 # Regenerates the fixture from a fixed window; the output is byte-identical
 # for the same source file and parquet-go version.
@@ -125,21 +116,6 @@ schemas-register: schemas-check
 
 replay:
 	$(GO) run ./cmd/replay -schema ../schemas/trip_event.avsc -speed $(SPEED) $(REPLAY_ARGS) $(month_files)
-
-# Replays one real day into a scratch topic twice, without and with the default
-# disorder profile, and measures per-partition event-time lateness each time.
-measure-lateness: tlc-data
-	mkdir -p bench/results/flink
-	{ for mode in natural default; do \
-	    $(RPK) topic delete lateness-probe >/dev/null 2>&1 || true; \
-	    $(MAKE) -s topic TOPIC=lateness-probe >/dev/null; \
-	    flag=; [[ $$mode == default ]] && flag=-default-disorder; \
-	    echo "== $(DAY), $$mode ordering"; \
-	    (cd producer && go run ./cmd/replay -schema ../schemas/trip_event.avsc -topic lateness-probe -metrics-addr= -day $(DAY) $$flag $(month_files)) | tail -3; \
-	    (cd producer && go run ./cmd/lateness -topic lateness-probe); \
-	  done; } > bench/results/flink/lateness.txt
-	$(RPK) topic delete lateness-probe
-	cat bench/results/flink/lateness.txt
 
 iceberg-migrate:
 	$(GRADLE) :tables:icebergMigrate --args="$(HOST_ARGS)"
@@ -198,12 +174,6 @@ freshness-jar:
 api-jar:
 	$(GRADLE) :api:bootJar
 
-# Without RATE, the knee search (bench/results/api/knee.txt); with RATE (below the knee), 10-minute
-# holds with the metadata cache on and off. Needs the stack, cassandra-migrate, zones-load and the
-# streamed days in DAYS of api/src/bench/k6/api.js.
-bench-api: api-jar
-	./scripts/bench-api.sh $(if $(RATE),steady $(RATE),knee "$(or $(KNEE_RATES),1000 1500 2000 2500 3000 3500 4000)")
-
 # The API creates the zones table (Flyway) when it starts, so this runs after make up.
 zones-load:
 	./scripts/tlc-data.sh verify 2025-01
@@ -222,30 +192,6 @@ backfill:
 	$(COMPOSE_AIRFLOW) airflow dags unpause tripstream_daily
 	$(COMPOSE_AIRFLOW) airflow backfill create --dag-id tripstream_daily --from-date $(START) --to-date $(END) \
 	  --max-active-runs 1 --reprocess-behavior failed $(if $(CONF),--dag-run-conf '$(CONF)')
-
-# The DAGs' submit settings (airflow/dags/tripstream_spark.py), for runs outside Airflow.
-SPARK_SUBMIT := $(COMPOSE_AIRFLOW) spark-submit --master spark://spark-master:7077 --deploy-mode client \
-  --class tripstream.spark.Main --driver-memory 1g --executor-memory 3g --executor-cores 4 \
-  --total-executor-cores 4 --conf spark.driver.host=airflow-scheduler \
-  --conf spark.driver.bindAddress=0.0.0.0 --conf spark.ui.enabled=false /jobs/spark-jobs-all.jar
-MACHINE := echo "\# host: $$(lscpu | sed -n 's/^Model name: *//p'), $$(nproc) CPUs, $$(free -g | awk '/^Mem/{print $$2}') GiB RAM, $$(uname -r)"; \
-  echo "\# spark: standalone, 1 worker (4 cores, 3g executor), driver 1g in airflow-scheduler; MinIO and Postgres from docker-compose.yml"
-
-# Jobs print one result line each on stdout; Spark's own log (stderr) goes to build/bench-batch.log.
-# Bootstraps every month in data/tlc, then rebuilds DAY and runs its maintenance.
-bench-batch: spark-jar
-	mkdir -p bench/results/batch
-	: > build/bench-batch.log
-	{ echo "# make bench-batch, $$(date -u +%FT%TZ)"; $(MACHINE); \
-	  for f in data/tlc/fhvhv_tripdata_*.parquet; do \
-	    t=$$SECONDS; $(SPARK_SUBMIT) bootstrap --files /data/tlc/$$(basename $$f) 2>>build/bench-batch.log; \
-	    echo "spark_submit_wall_seconds=$$((SECONDS - t))"; \
-	  done; } | tee bench/results/batch/bootstrap.txt
-	{ echo "# make bench-batch, $$(date -u +%FT%TZ)"; $(MACHINE); \
-	  for cmd in rebuild-day maintenance; do \
-	    t=$$SECONDS; $(SPARK_SUBMIT) $$cmd --day $(DAY) 2>>build/bench-batch.log; \
-	    echo "$$cmd spark_submit_wall_seconds=$$((SECONDS - t))"; \
-	  done; } | tee bench/results/batch/daily.txt
 
 # Needs make up, make iceberg-migrate pg-migrate cassandra-migrate, and no streamed
 # data for 2025-01-15 (parity would rightly flag the fixture as unexplained).
@@ -272,18 +218,6 @@ test-analytics:
 	  --constraint $(AIRFLOW_CONSTRAINTS)
 	$(COMPOSE_AIRFLOW) env TRIPSTREAM_STACK=1 $(if $(ANALYTICS_DAY),ANALYTICS_DAY=$(ANALYTICS_DAY)) \
 	  python -m pytest -q -p no:cacheprovider -o pythonpath=/opt/airflow/dags /opt/airflow/tests/test_dbt.py
-
-# bench/results/analysis/forecast.txt from the forecast models (after make analytics).
-forecast-report:
-	./scripts/forecast-report.sh
-
-docs-check:
-	./scripts/docs-check.sh
-
-# Iceberg layout benchmark on Trino into bench/results/trino/$(LABEL); BENCH_DAY and RUNS optional.
-trino-bench: $(DBT_VENV)/.installed
-	@[[ -n "$(LABEL)" ]] || { echo "usage: make trino-bench LABEL=name"; exit 1; }
-	./scripts/trino-bench.sh $(LABEL)
 
 # Submits ZoneMetricsJob to the compose session cluster (detached).
 run-flink: flink-jar

@@ -12,17 +12,12 @@ make up topic schemas-register iceberg-migrate cassandra-migrate   # the stack; 
 make run-flink                                # submit the zone-metrics job (UI on :8081)
 make replay MONTHS=2025-01 SPEED=60           # 60x real time; SPEED=0 is as fast as possible
 make replay MONTHS=2025-01 REPLAY_ARGS=-default-disorder   # the disorder profile the job is tuned for
-make measure-lateness DAY=2025-01-15          # per-partition lateness of one replayed day
 make zones-load                               # zone metadata into the API's database (after make up)
 curl localhost:8090/v1/zones/161/live         # X-Data-Source says redis or cassandra-fallback
-make bench-api                                # k6 knee search; then make bench-api RATE=<below the knee>
 make analytics START=2025-01-01 END=2025-02-28   # dbt build per day, as the DAG runs it
-make forecast-report                          # bench/results/analysis/forecast.txt
-make trino-bench LABEL=after                  # bench/results/trino/after/: Trino layout benchmark (summary.md)
 make test-analytics                           # re-running a dbt day changes nothing
 make pg-migrate                               # dq_results and rebuild baselines (Postgres db tripstream)
 make backfill START=2025-01-01 END=2025-01-31 # tripstream_daily for those UTC days (Airflow UI on :8080)
-make bench-batch                              # bootstrap every month in data/tlc, then one rebuild and maintenance
 ALERT_WEBHOOK_URL=https://example.invalid/hook make up   # alerts to a webhook
 make test-rules                               # promtool: config check and alert rule unit tests
 make lint test test-integration
@@ -30,20 +25,18 @@ make test-airflow                             # DAG end to end on the running st
 make down test-failure                        # failure suite on its own copy of the stack (~45 min)
 ```
 
-## Results
+## Measured results
 
-<!-- docs-check: every number in this table must appear in the file it links to (make docs-check). -->
-| What | Result |
-|---|---|
-| Events loaded (bootstrap, 2025-01 / 2025-02) | [60856122](bench/results/batch/bootstrap.txt) / [57155767](bench/results/batch/bootstrap.txt) |
-| Bootstrap one month (Spark, 4 cores) | [101.2](bench/results/batch/bootstrap.txt) s |
-| Rebuild one day | [18](bench/results/batch/daily.txt) s spark-submit wall time |
-| Replayer, unpaced | [41472](bench/results/flink/lateness.txt) events/s |
-| Failure suite (TaskManager kills, Redpanda restart, Cassandra and Redis outages, schema upgrade) | [invariant violations 0](bench/results/failure.txt) in every scenario; slowest TaskManager recovery [23.8](bench/results/failure.txt) s |
-| API held load, cache on | [1378.9](bench/results/api/steady-1500-cache-on.txt) req/s, p99 [14.08](bench/results/api/steady-1500-cache-on.txt) ms, errors [0.000](bench/results/api/steady-1500-cache-on.txt)% |
-| Trino vs Spark on a month of events | identical, e.g. TripCompleted [14310202](bench/results/analysis/trino-vs-spark.txt) |
-| Streamed day, uncompacted vs compacted (DQ duplicate check) | [12603](bench/results/trino/summary.md) ms vs [2308](bench/results/trino/summary.md) ms |
-| Demand forecast, holdout WAPE (4-week mean / weighted trend / last week) | [0.1355](bench/results/analysis/forecast.txt) / [0.1502](bench/results/analysis/forecast.txt) / [0.1833](bench/results/analysis/forecast.txt) |
+Measured on one laptop (Ryzen 9 7845HX, 24 threads, 21 GiB RAM, WSL2) with the whole stack in Docker; the raw output is not kept in the repo.
+
+- Data: 2025-01 and 2025-02, 118 million events from 29.5 million Uber trips (60.9 M and 57.2 M events); about 75% of HVFHV rows are Uber.
+- Batch: bootstrapping a month in Spark (4 cores) takes about 100 s; rebuilding one day about 18 s; a daily DAG run, including DQ, parity, rollups, dbt and maintenance, 2–3.5 min.
+- Replayer: about 41,000 events/s unpaced.
+- Failure suite: 10 TaskManager kills, a Redpanda restart, 60 s Cassandra and Redis outages and a schema upgrade across a savepoint, with 0 invariant violations; recovery took 12–24 s after a kill.
+- API: 1,379 req/s held for 10 minutes with p99 14 ms and no errors; throughput stops at about 3,700 req/s.
+- Trino matched Spark exactly on a month of events, for example 14,310,202 completed trips.
+- Compaction: a streamed day before compaction is about 6,000 small files, and its batch queries take 2.6–10x longer (DQ duplicate check 12.6 s vs 2.3 s compacted).
+- Forecast, one week ahead, last 14 days held out, 240 zones: WAPE 0.136 for the 4-week mean, 0.150 for the weighted trend, 0.183 for last week.
 
 ## Delivery and late data
 
@@ -56,9 +49,9 @@ The watermark trails each partition's newest event by 60 s and a window accepts 
 - Supply is a proxy (completions in a zone), not real driver data.
 - Disorder, lateness and duplicates are injected by the replayer, not real network behaviour.
 - Everything runs on a single node: replication factor 1 and one broker.
-- The scale run (a month replayed at the sustained maximum, with a one-month backfill) and the fareledger `fares` profile were not done.
+- No full-month scale run and no fareledger `fares` profile.
 
-Data: [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), HVFHV 2025-01 and 2025-02, Uber (HV0003) rows only, published by the NYC Taxi and Limousine Commission as open data; see that page for its terms of use. Cleaning counts: [bench/results/tlc/cleaning.txt](bench/results/tlc/cleaning.txt).
+Data: [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), HVFHV 2025-01 and 2025-02, Uber (HV0003) rows only, published by the NYC Taxi and Limousine Commission as open data; see that page for its terms of use.
 
 ## How AI tools were used
 

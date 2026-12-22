@@ -8,8 +8,6 @@ sources:
       - name: events_raw
       - name: events_late
       - name: zone_metrics_hourly
-      # Read only by the layout benchmark (analyses/bench_parity_check.sql).
-      - name: zone_metrics_5m
   # The API's zone metadata (make zones-load), through Trino's PostgreSQL catalog.
   - name: zones
     database: zones

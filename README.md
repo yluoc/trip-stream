@@ -1,16 +1,8 @@
 # tripstream
 
-A streaming and batch pipeline over NYC TLC High Volume For-Hire Vehicle trip records (Uber rows only). `producer/` reads the monthly Parquet files, derives trip lifecycle events (TripRequested, DriverArrived, TripStarted, TripCompleted) and replays them into Redpanda in event-time order. Replay speed is configurable, and seeded disorder, lateness and duplicates can be injected.
+tripstream replays NYC TLC high-volume for-hire trips (Uber rows) as trip lifecycle events into Redpanda. A Flink job (`flink-jobs/`) dedupes them and computes per-zone 5-minute demand, wait and supply-proxy metrics into Iceberg, Cassandra and Redis. Airflow (`airflow/dags/`) runs Spark jobs (`spark-jobs/`) that bootstrap whole months, rebuild each closed day from the event log, check it against the stream, gate it with data-quality checks, roll it up, republish it and compact the tables. A dbt project on Trino (`analytics/`) builds zone-hour analysis and a demand forecast. A Spring Boot API (`api/`) serves the metrics over REST and GraphQL, and Prometheus, Alertmanager and Grafana (`deploy/`) watch all of it. Design decisions: [DESIGN.md](DESIGN.md).
 
-`flink-jobs/` is a Flink job that dedupes those events, computes per-zone 5-minute demand and supply-proxy metrics, and writes `trips.events_raw`, `trips.zone_metrics_5m` and `trips.events_late` to Iceberg (JDBC catalog in Postgres, data on MinIO). It also serves the metrics from Cassandra (a zone's series; all zones in a window) and Redis (each zone's latest window).
-
-`spark-jobs/` holds the batch side, run by Airflow (`airflow/dags/`) on a Spark standalone cluster. `tripstream_bootstrap` loads whole TLC months into `events_raw` with the replayer's derivation rules. `tripstream_daily` waits for each UTC day to close, then rebuilds its 5-minute metrics from `events_raw` and `events_late`, checks them against what Flink wrote (counts in Postgres `dq_results`), builds hourly and daily rollups, republishes the day to Cassandra, and compacts and expires the Iceberg tables. Data-quality checks (`spark-jobs/src/main/resources/dq/`) gate the rebuild or raise warnings, recorded in `dq_results`.
-
-`analytics/` is a dbt project run on Trino (:8083) by `tripstream_daily` after the rollups: zone-hour facts, wait-time behaviour by zone and hour of week, runs of supply-gap hours, airport versus other trips, and a one-week-ahead demand forecast per zone-hour with two baselines (`bench/results/analysis/forecast.txt`).
-
-`api/` serves the metrics over REST (`/v1`) and GraphQL (`/graphql`) on :8090: zone metadata from Postgres (database `zones`, loaded from the TLC zone lookup by `make zones-load`), the live window from Redis with a flagged fallback to Cassandra, series at 5 minutes or 1 hour and per-window rankings from Cassandra. Errors are RFC 9457 problem details; health is at `/actuator/health`, metrics at `/actuator/prometheus`.
-
-Prometheus (:9090) scrapes Flink, Redpanda, the replayer, the API, Airflow (through statsd-exporter), `freshness/` (each serving store's newest window) and the Pushgateway, where batch jobs and DQ checks push results. Alert rules are in `deploy/prometheus/rules.yml`; Alertmanager (:9093) posts to `ALERT_WEBHOOK_URL` if it is set when the stack starts. Grafana (:3000, anonymous viewer) provisions `deploy/grafana/tripstream.json`.
+## Run and test
 
 Requires Go (version in `producer/go.mod`), JDK 17, Docker and [uv](https://docs.astral.sh/uv/) (for ruff and the DAG tests).
 
@@ -38,6 +30,36 @@ make test-airflow                             # DAG end to end on the running st
 make down test-failure                        # failure suite on its own copy of the stack (~45 min)
 ```
 
-Replay metrics are served on `:9464/metrics`. Cleaning counts per month: `bench/results/tlc/cleaning.txt`. Failure and recovery results: `bench/results/failure.txt`. Batch runtimes: `bench/results/batch/`. An alert drill (TaskManager stopped during a replay): `bench/results/alerts.txt`. API load tests: `bench/results/api/`.
+## Results
 
-Data: [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), HVFHV 2025-01 and 2025-02, Uber (HV0003) rows only.
+<!-- docs-check: every number in this table must appear in the file it links to (make docs-check). -->
+| What | Result |
+|---|---|
+| Events loaded (bootstrap, 2025-01 / 2025-02) | [60856122](bench/results/batch/bootstrap.txt) / [57155767](bench/results/batch/bootstrap.txt) |
+| Bootstrap one month (Spark, 4 cores) | [101.2](bench/results/batch/bootstrap.txt) s |
+| Rebuild one day | [18](bench/results/batch/daily.txt) s spark-submit wall time |
+| Replayer, unpaced | [41472](bench/results/flink/lateness.txt) events/s |
+| Failure suite (TaskManager kills, Redpanda restart, Cassandra and Redis outages, schema upgrade) | [invariant violations 0](bench/results/failure.txt) in every scenario; slowest TaskManager recovery [23.8](bench/results/failure.txt) s |
+| API held load, cache on | [1378.9](bench/results/api/steady-1500-cache-on.txt) req/s, p99 [14.08](bench/results/api/steady-1500-cache-on.txt) ms, errors [0.000](bench/results/api/steady-1500-cache-on.txt)% |
+| Trino vs Spark on a month of events | identical, e.g. TripCompleted [14310202](bench/results/analysis/trino-vs-spark.txt) |
+| Streamed day, uncompacted vs compacted (DQ duplicate check) | [12603](bench/results/trino/summary.md) ms vs [2308](bench/results/trino/summary.md) ms |
+| Demand forecast, holdout WAPE (4-week mean / weighted trend / last week) | [0.1355](bench/results/analysis/forecast.txt) / [0.1502](bench/results/analysis/forecast.txt) / [0.1833](bench/results/analysis/forecast.txt) |
+
+## Delivery and late data
+
+Iceberg (`events_raw`, `events_late`, `zone_metrics_5m`) is written exactly once through Flink checkpoints. Cassandra and Redis are at least once, made safe by upserts with per-subtask increasing versions, so a replay after a restore rewrites the same rows.
+
+The watermark trails each partition's newest event by 60 s and a window accepts events up to 3 minutes after it closes. Later events go to `events_late`, and the daily rebuild folds them into the closed day, so Iceberg is exact for every day the batch has processed.
+
+## Limitations
+
+- Supply is a proxy (completions in a zone), not real driver data.
+- Disorder, lateness and duplicates are injected by the replayer, not real network behaviour.
+- Everything runs on a single node: replication factor 1 and one broker.
+- The scale run (a month replayed at the sustained maximum, with a one-month backfill) and the fareledger `fares` profile were not done.
+
+Data: [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), HVFHV 2025-01 and 2025-02, Uber (HV0003) rows only, published by the NYC Taxi and Limousine Commission as open data; see that page for its terms of use. Cleaning counts: [bench/results/tlc/cleaning.txt](bench/results/tlc/cleaning.txt).
+
+## How AI tools were used
+
+The code was written with Claude Code, from a phased plan. Its output was checked against independent references: golden event files shared by the Go replayer and the Spark bootstrap, a batch rebuild compared window by window with the stream (parity check), the failure suite's invariant check after every injected failure, re-run tests for every batch and dbt job, and Trino results compared with Spark.

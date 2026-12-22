@@ -34,7 +34,7 @@ HOST_ARGS := --jdbc-uri jdbc:postgresql://localhost:5432/iceberg_catalog --s3-en
         up down topic schemas-register schemas-check replay measure-lateness \
         iceberg-migrate cassandra-migrate pg-migrate run-flink flink-jar spark-jar freshness-jar api-jar test-failure \
         backfill test-airflow bench-batch test-rules zones-load bench-api \
-        analytics test-analytics forecast-report trino-bench
+        analytics test-analytics forecast-report trino-bench docs-check
 
 lint: $(VENV)/.installed
 	@out=$$(cd producer && gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
@@ -276,6 +276,9 @@ test-analytics:
 # bench/results/analysis/forecast.txt from the forecast models (after make analytics).
 forecast-report:
 	./scripts/forecast-report.sh
+
+docs-check:
+	./scripts/docs-check.sh
 
 # Iceberg layout benchmark on Trino into bench/results/trino/$(LABEL); BENCH_DAY and RUNS optional.
 trino-bench: $(DBT_VENV)/.installed

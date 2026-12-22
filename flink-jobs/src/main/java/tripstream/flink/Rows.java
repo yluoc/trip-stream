@@ -22,7 +22,7 @@ public final class Rows {
     return InternalTypeInfo.of(FlinkSchemaUtil.convert(schema));
   }
 
-  public static String eventType(TripEvent e) {
+  private static String eventType(TripEvent e) {
     return e.getPayload().getClass().getSimpleName();
   }
 

@@ -94,7 +94,7 @@ func TestIntegrationReplayMatchesGolden(t *testing.T) {
 	}
 	defer cons.Close()
 
-	dec := events.NewDecoder(reg)
+	dec := newDecoder(reg)
 	var got []events.TripEvent
 	lastInPartition := map[string]events.TripEvent{}
 	for len(got) < wantN {

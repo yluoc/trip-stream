@@ -4,7 +4,7 @@ tripstream replays NYC TLC high-volume for-hire trips (Uber rows) as trip lifecy
 
 ## Run and test
 
-Requires Go (version in `producer/go.mod`), JDK 17, Docker and [uv](https://docs.astral.sh/uv/) (for ruff and the DAG tests).
+Requires Go (version in `producer/go.mod`), JDK 17, Docker and [uv](https://docs.astral.sh/uv/) (for ruff, the DAG tests and dbt parse).
 
 ```sh
 make tlc-data MONTHS=2025-01,2025-02          # download into data/tlc/ and check tlc-data.lock

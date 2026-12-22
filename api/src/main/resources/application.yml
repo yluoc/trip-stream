@@ -17,10 +17,6 @@ spring:
       port: 6379
       timeout: 100ms
       connect-timeout: 500ms
-  graphql:
-    path: /graphql
-  jackson:
-    default-property-inclusion: always
   mvc:
     problemdetails:
       enabled: true
@@ -33,7 +29,6 @@ tripstream:
     request-timeout: 500ms
 
 server:
-  port: 8080
   shutdown: graceful
 
 management:
@@ -55,6 +50,3 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
-  observations:
-    key-values:
-      application: tripstream-api

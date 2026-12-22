@@ -111,7 +111,7 @@ schemas-check:
 	else echo "$(SUBJECT) not registered yet; nothing to check"; fi
 
 schemas-register: schemas-check
-	$(RPK) registry schema create $(SUBJECT) --schema /schemas/trip_event.avsc --type avro
+	$(RPK) registry schema create $(SUBJECT) --schema $(SCHEMA) --type avro
 	$(RPK) registry compatibility-level set $(SUBJECT) --level BACKWARD
 
 replay:
@@ -193,13 +193,15 @@ backfill:
 	$(COMPOSE_AIRFLOW) airflow backfill create --dag-id tripstream_daily --from-date $(START) --to-date $(END) \
 	  --max-active-runs 1 --reprocess-behavior failed $(if $(CONF),--dag-run-conf '$(CONF)')
 
+# pytest, and pyiceberg's write support (test_e2e injects a late event), go into the running
+# scheduler container only, never the image.
+STACK_TEST_DEPS := $(COMPOSE_AIRFLOW) python -m pip install -q pytest==$(PYTEST_VERSION) \
+  "pyiceberg[pyiceberg-core]" --constraint $(AIRFLOW_CONSTRAINTS)
+
 # Needs make up, make iceberg-migrate pg-migrate cassandra-migrate, and no streamed
 # data for 2025-01-15 (parity would rightly flag the fixture as unexplained).
-# pytest, and pyiceberg's write support for the injected late event, go into the
-# running scheduler container only, never the image.
 test-airflow: spark-jar
-	$(COMPOSE_AIRFLOW) python -m pip install -q pytest==$(PYTEST_VERSION) "pyiceberg[pyiceberg-core]" \
-	  --constraint $(AIRFLOW_CONSTRAINTS)
+	$(STACK_TEST_DEPS)
 	$(COMPOSE_AIRFLOW) env TRIPSTREAM_STACK=1 python -m pytest -q -p no:cacheprovider \
 	  -o pythonpath=/opt/airflow/dags /opt/airflow/tests/test_e2e.py
 
@@ -214,8 +216,7 @@ analytics:
 
 # Rebuilds ANALYTICS_DAY (default 2025-02-10, already processed) twice; nothing may change.
 test-analytics:
-	$(COMPOSE_AIRFLOW) python -m pip install -q pytest==$(PYTEST_VERSION) "pyiceberg[pyiceberg-core]" \
-	  --constraint $(AIRFLOW_CONSTRAINTS)
+	$(STACK_TEST_DEPS)
 	$(COMPOSE_AIRFLOW) env TRIPSTREAM_STACK=1 $(if $(ANALYTICS_DAY),ANALYTICS_DAY=$(ANALYTICS_DAY)) \
 	  python -m pytest -q -p no:cacheprovider -o pythonpath=/opt/airflow/dags /opt/airflow/tests/test_dbt.py
 

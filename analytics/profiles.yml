@@ -5,8 +5,8 @@ tripstream:
       type: trino
       method: none
       user: dbt
-      host: "{{ env_var('TRINO_HOST', 'trino') }}"
-      port: "{{ env_var('TRINO_PORT', '8080') | int }}"
+      host: trino
+      port: 8080
       database: iceberg
       schema: analytics
       threads: 2

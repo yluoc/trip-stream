@@ -65,7 +65,6 @@ final class Bootstrap {
       long started = System.nanoTime();
       String sha = sha256(file);
       String prefix = sha.substring(0, 12) + "-";
-      long rows = spark.read().parquet(file.toString()).count();
       // Not overwrite-by-filter (one commit): Iceberg applies it only by dropping whole data
       // files, and refuses files that mix this file's rows with others', which streamed files
       // and days compacted across a month boundary do. DELETE drops whole files where it can and
@@ -78,18 +77,10 @@ final class Bootstrap {
           .option("snapshot-property.tripstream.bootstrap-file", file.getFileName() + "@" + sha)
           .append();
       Snapshot snap = Spark3Util.loadIcebergTable(spark, table).currentSnapshot();
-      long trips =
-          spark
-              .table(table)
-              .where(col("trip_id").startsWith(prefix))
-              .where(col("event_type").equalTo("TripRequested"))
-              .count();
       System.out.printf(
-          "bootstrap file=%s rows=%d trips=%d events=%s input_bytes=%d output_bytes=%s"
+          "bootstrap file=%s events=%s input_bytes=%d output_bytes=%s"
               + " operation=%s seconds=%.1f%n",
           file.getFileName(),
-          rows,
-          trips,
           snap.summary().get("added-records"),
           Files.size(file),
           snap.summary().get("added-files-size"),

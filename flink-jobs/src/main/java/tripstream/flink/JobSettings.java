@@ -32,16 +32,16 @@ public record JobSettings(
   static JobSettings fromArgs(String[] args) {
     ParameterTool p = ParameterTool.fromArgs(args);
     return new JobSettings(
-        p.get("bootstrap-servers", "redpanda:9092"),
-        p.get("registry-url", "http://redpanda:8081"),
+        "redpanda:9092",
+        "http://redpanda:8081",
         p.get("topic", "trip-events"),
         p.get("group-id", "zone-metrics"),
         Catalogs.fromOptions(p.toMap()),
         Duration.ofSeconds(p.getLong("checkpoint-interval-s", 60)),
         false,
-        p.get("cassandra", "cassandra:9042"),
-        p.get("cassandra-datacenter", "datacenter1"),
-        p.get("redis", "redis://redis:6379"),
+        "cassandra:9042",
+        "datacenter1",
+        "redis://redis:6379",
         Duration.ofSeconds(p.getLong("redis-ttl-s", REDIS_TTL.toSeconds())));
   }
 }

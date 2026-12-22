@@ -1,6 +1,5 @@
 package tripstream.spark;
 
-import java.io.Serializable;
 import java.util.Map;
 import tripstream.tables.Catalogs;
 
@@ -12,8 +11,7 @@ record Settings(
     String postgresUrl,
     String postgresUser,
     String postgresPassword,
-    String pushgateway)
-    implements Serializable {
+    String pushgateway) {
 
   static Settings from(Map<String, String> o) {
     return new Settings(

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** REST, version 1. Errors are RFC 9457 problem details (Problems). */
+/** Errors are RFC 9457 problem details (Problems). */
 @RestController
 @RequestMapping("/v1")
 public class RestApi {

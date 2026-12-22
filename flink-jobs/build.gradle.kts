@@ -23,7 +23,6 @@ val flinkProvided =
 dependencies {
     implementation(project(":events"))
     implementation(project(":tables"))
-    // Provided by the Flink image at runtime.
     flinkProvided.forEach {
         compileOnly(it)
         testImplementation(it)
@@ -37,6 +36,7 @@ dependencies {
     implementation(libs.cassandra.driver)
     implementation(libs.lettuce)
 
+    // Nothing imports it, but the operator harnesses load its classes (OneShotLatch) at runtime.
     testImplementation(libs.flink.test.utils)
     testImplementation(variantOf(libs.flink.streaming.java) { classifier("tests") })
     testImplementation(variantOf(libs.flink.runtime) { classifier("tests") })

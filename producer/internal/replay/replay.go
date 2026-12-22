@@ -33,11 +33,11 @@ var replayClock = promauto.NewGauge(prometheus.GaugeOpts{
 type Options struct {
 	Speed float64 // replay seconds per wall second; 0 means as fast as possible
 
-	DisorderFrac float64       // fraction delayed by U(0, DisorderMax]: out of order but on time
-	DisorderMax  time.Duration //
-	LateFrac     float64       // fraction delayed by LateBy + U(0, DisorderMax]: past the lateness threshold
-	LateBy       time.Duration //
-	DupFrac      float64       // fraction sent a second time, U[0, DisorderMax] after the first copy
+	DisorderFrac float64 // fraction delayed by U(0, DisorderMax]: out of order but on time
+	DisorderMax  time.Duration
+	LateFrac     float64 // fraction delayed by LateBy + U(0, DisorderMax]: past the lateness threshold
+	LateBy       time.Duration
+	DupFrac      float64 // fraction sent a second time, U[0, DisorderMax] after the first copy
 	Seed         uint64
 
 	// Only trips requested in [From, To) are replayed; zero means unbounded.
@@ -45,7 +45,7 @@ type Options struct {
 }
 
 // DefaultDisorder is the disorder profile every "default disorder" run uses:
-// `-default-disorder`, the Flink lateness measurement, and the disordered fixture
+// `-default-disorder`, and the disordered fixture
 // stream the Flink integration test replays. LateBy must stay above the Flink
 // job's out-of-orderness bound + allowed lateness + window size (see DESIGN.md),
 // so every late event is past the allowed lateness whichever window it falls in.

@@ -64,17 +64,13 @@ public final class FreshnessExporter {
   private FreshnessExporter() {}
 
   public static void main(String[] args) throws Exception {
-    Map<String, String> o = Catalogs.options(args);
-    long intervalS = Long.parseLong(o.getOrDefault("interval-s", "15"));
-    HTTPServer.builder().port(Integer.parseInt(o.getOrDefault("port", "9465"))).buildAndStart();
-    var catalog = Catalogs.load(Catalogs.fromOptions(o));
-    RedisCommands<String, String> redis =
-        RedisClient.create(o.getOrDefault("redis", "redis://redis:6379")).connect().sync();
-    String[] cassandra = o.getOrDefault("cassandra", "cassandra:9042").split(":");
+    HTTPServer.builder().port(9465).buildAndStart();
+    var catalog = Catalogs.load(Catalogs.fromOptions(Catalogs.options(args)));
+    RedisCommands<String, String> redis = RedisClient.create("redis://redis:6379").connect().sync();
     CqlSession cql =
         CqlSession.builder()
-            .addContactPoint(new InetSocketAddress(cassandra[0], Integer.parseInt(cassandra[1])))
-            .withLocalDatacenter(o.getOrDefault("cassandra-datacenter", "datacenter1"))
+            .addContactPoint(new InetSocketAddress("cassandra", 9042))
+            .withLocalDatacenter("datacenter1")
             .build();
     Executors.newSingleThreadScheduledExecutor()
         .scheduleWithFixedDelay(
@@ -84,7 +80,7 @@ public final class FreshnessExporter {
               probe("cassandra", () -> cassandra(cql, last()));
             },
             0,
-            intervalS,
+            15,
             TimeUnit.SECONDS);
   }
 

@@ -1,4 +1,6 @@
-package events
+//go:build integration
+
+package main
 
 import (
 	"context"
@@ -6,9 +8,11 @@ import (
 
 	"github.com/hamba/avro/v2"
 	"github.com/twmb/franz-go/pkg/sr"
+
+	"github.com/yluoc/tripstream/producer/internal/events"
 )
 
-// Decoder decodes registry wire-format records, resolving each writer schema id
+// Decoder reads the replayed topic back: it decodes registry wire-format records, resolving each writer schema id
 // through the registry the first time it is seen.
 type Decoder struct {
 	reg   *sr.Client
@@ -16,10 +20,10 @@ type Decoder struct {
 	serde sr.Serde
 }
 
-func NewDecoder(reg *sr.Client) *Decoder { return &Decoder{reg: reg} }
+func newDecoder(reg *sr.Client) *Decoder { return &Decoder{reg: reg} }
 
-func (d *Decoder) Decode(ctx context.Context, b []byte) (TripEvent, error) {
-	var e TripEvent
+func (d *Decoder) Decode(ctx context.Context, b []byte) (events.TripEvent, error) {
+	var e events.TripEvent
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err := d.serde.Decode(b, &e); err == nil {
@@ -37,7 +41,7 @@ func (d *Decoder) Decode(ctx context.Context, b []byte) (TripEvent, error) {
 	if err != nil {
 		return e, err
 	}
-	d.serde.Register(id, TripEvent{}, sr.DecodeFn(func(b []byte, v any) error { return avro.Unmarshal(schema, b, v) }))
+	d.serde.Register(id, events.TripEvent{}, sr.DecodeFn(func(b []byte, v any) error { return avro.Unmarshal(schema, b, v) }))
 	if err := d.serde.Decode(b, &e); err != nil {
 		return e, err
 	}
@@ -45,9 +49,9 @@ func (d *Decoder) Decode(ctx context.Context, b []byte) (TripEvent, error) {
 }
 
 // normalize puts decoded times in UTC, as Derive produces them.
-func normalize(e TripEvent) TripEvent {
+func normalize(e events.TripEvent) events.TripEvent {
 	e.EventTime = e.EventTime.UTC()
-	if p, ok := e.Payload.(TripStarted); ok {
+	if p, ok := e.Payload.(events.TripStarted); ok {
 		p.RequestTime = p.RequestTime.UTC()
 		e.Payload = p
 	}

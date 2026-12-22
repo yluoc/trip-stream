@@ -12,12 +12,14 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
 
 /**
  * Zone metadata, all of it (~265 rows) held in Caffeine as one entry and reloaded in the background
  * every {@code tripstream.zones-refresh}; readers keep the old map while a reload runs, and keep it
  * if the reload fails.
  */
+@Component
 public final class ZoneDirectory {
   private final ZoneRepository repository;
   private final LoadingCache<Boolean, SortedMap<Integer, Zone>> cache;

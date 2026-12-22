@@ -29,7 +29,6 @@ flink-rocksdb = { module = "org.apache.flink:flink-statebackend-rocksdb", versio
 flink-avro = { module = "org.apache.flink:flink-avro", version.ref = "flink" }
 flink-avro-registry = { module = "org.apache.flink:flink-avro-confluent-registry", version.ref = "flink" }
 flink-connector-kafka = { module = "org.apache.flink:flink-connector-kafka", version.ref = "flink-kafka" }
-flink-metrics-prometheus = { module = "org.apache.flink:flink-metrics-prometheus", version.ref = "flink" }
 flink-test-utils = { module = "org.apache.flink:flink-test-utils", version.ref = "flink" }
 flink-runtime = { module = "org.apache.flink:flink-runtime", version.ref = "flink" }
 iceberg-flink-runtime = { module = "org.apache.iceberg:iceberg-flink-runtime-2.3", version.ref = "iceberg" }

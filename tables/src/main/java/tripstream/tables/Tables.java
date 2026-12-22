@@ -73,10 +73,10 @@ public final class Tables {
    * Rollups of the rebuilt 5-minute rows (spark-jobs). Additive metrics only: a coarser wait
    * percentile cannot be derived from finer ones, and nothing reads one yet.
    */
-  public static final Schema ZONE_METRICS_HOURLY_SCHEMA =
+  private static final Schema ZONE_METRICS_HOURLY_SCHEMA =
       rollup("hour_start", Types.TimestampType.withZone());
 
-  public static final Schema ZONE_METRICS_DAILY_SCHEMA = rollup("day", Types.DateType.get());
+  private static final Schema ZONE_METRICS_DAILY_SCHEMA = rollup("day", Types.DateType.get());
 
   private static Schema rollup(String period, Type periodType) {
     return new Schema(
@@ -113,7 +113,7 @@ public final class Tables {
             // Compaction rewrites with the read-optimized size.
             TableProperties.PARQUET_ROW_GROUP_SIZE_BYTES, String.valueOf(32 << 20));
 
-    // Day one: partition by day of event time (queries are almost always time-bounded),
+    // Partition by day of event time (queries are almost always time-bounded),
     // and sort by zone then time so compaction clusters the per-zone scans.
     PartitionSpec byEventDay = PartitionSpec.builderFor(EVENT_SCHEMA).day("event_time").build();
     SortOrder zoneThenTime =

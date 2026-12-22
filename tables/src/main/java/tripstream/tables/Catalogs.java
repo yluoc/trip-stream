@@ -9,7 +9,7 @@ import org.apache.iceberg.catalog.Catalog;
 /** The shared Iceberg catalog: JDBC (Postgres) metadata, S3FileIO data on MinIO. */
 public final class Catalogs {
   public static final String NAME = "tripstream";
-  public static final String WAREHOUSE_BUCKET = "warehouse";
+  static final String WAREHOUSE_BUCKET = "warehouse";
   public static final String IMPL = "org.apache.iceberg.jdbc.JdbcCatalog";
 
   private Catalogs() {}
@@ -51,7 +51,6 @@ public final class Catalogs {
         o.getOrDefault("s3-secret-key", "minioadmin"));
   }
 
-  /** Parses {@code --key value} pairs. */
   public static Map<String, String> options(String[] args) {
     Map<String, String> o = new HashMap<>();
     for (int i = 0; i < args.length; i++) {

@@ -150,7 +150,7 @@ services:
     depends_on:
       jobmanager: {condition: service_healthy}
 
-  # Creates the airflow and tripstream databases next to iceberg_catalog; re-runnable.
+  # Creates the airflow, tripstream and zones databases next to iceberg_catalog; re-runnable.
   postgres-init:
     image: postgres:18.7-alpine
     environment:
@@ -194,7 +194,6 @@ services:
     volumes:
       - ./data/tlc:/data/tlc:ro
       - ./producer/internal/tlc/testdata:/fixtures:ro
-      - ./analytics:/opt/airflow/analytics:ro
     depends_on:
       spark-master: {condition: service_healthy}
 

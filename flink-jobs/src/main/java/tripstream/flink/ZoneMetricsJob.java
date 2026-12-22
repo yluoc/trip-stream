@@ -20,10 +20,13 @@ import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.functions.sink.v2.DiscardingSink;
 import org.apache.flink.table.data.RowData;
+import org.apache.iceberg.flink.CatalogLoader;
 import org.apache.iceberg.flink.FlinkSchemaUtil;
+import org.apache.iceberg.flink.TableLoader;
 import org.apache.iceberg.flink.sink.IcebergSink;
 import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import tripstream.events.TripEvent;
+import tripstream.tables.Catalogs;
 import tripstream.tables.Tables;
 
 /**
@@ -34,10 +37,10 @@ import tripstream.tables.Tables;
  */
 public final class ZoneMetricsJob {
   /** Longer than any outage the failure suite injects (60 s plus the store's restart). */
-  static final Duration SERVING_TIMEOUT = Duration.ofMinutes(10);
+  private static final Duration SERVING_TIMEOUT = Duration.ofMinutes(10);
 
   /** Rows in flight per subtask and store. */
-  static final int SERVING_CAPACITY = 100;
+  private static final int SERVING_CAPACITY = 100;
 
   private ZoneMetricsJob() {}
 
@@ -193,7 +196,14 @@ public final class ZoneMetricsJob {
       boolean upsert) {
     IcebergSink.Builder b =
         IcebergSink.forRowData(rows)
-            .tableLoader(FlinkCatalogs.tableLoader(s.catalog(), table))
+            .tableLoader(
+                TableLoader.fromCatalog(
+                    CatalogLoader.custom(
+                        Catalogs.NAME,
+                        s.catalog(),
+                        new org.apache.hadoop.conf.Configuration(false),
+                        Catalogs.IMPL),
+                    table))
             // Write the columns this build knows, by name, rather than whatever the table has
             // now: a migration can then add an optional column while this job keeps running.
             .resolvedSchema(FlinkSchemaUtil.toResolvedSchema(schema))

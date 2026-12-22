@@ -23,7 +23,7 @@ public final class DedupeByEventId extends KeyedProcessFunction<String, Ingested
    * checkpoints and restarts. A copy arriving later than that is late anyway (it goes to
    * events_late, and the daily rebuild dedupes it).
    */
-  static final Duration TTL = Duration.ofHours(1);
+  private static final Duration TTL = Duration.ofHours(1);
 
   private transient ValueState<Boolean> seen;
   private transient Counter duplicates;

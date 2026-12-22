@@ -6,6 +6,7 @@ config-version: 2
 model-paths: [models]
 macro-paths: [macros]
 test-paths: [tests]
+analysis-paths: [analyses]
 # The project is mounted read-only into Airflow; outputs go where DBT_TARGET_PATH and
 # DBT_LOG_PATH point there.
 clean-targets: [target, logs]

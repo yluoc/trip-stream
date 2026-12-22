@@ -1,0 +1,351 @@
+Trino version: 484
+Queued: 264.01us, Analysis: 35.57ms, Planning: 127.19ms, Execution: 12.44s, Finishing: 0.00ns
+Fragment 1 [SINGLE]
+    CPU: 4.02ms, Scheduled: 4.95ms, Blocked 3.49m (Input: 3.28m, Output: 0.00ns), Input: 16 rows (144B); per task: avg.: 16.00 std.dev.: 0.00, Output: 1 row (9B)
+    Peak Memory: 1.00MB, Tasks count: 1; per task: max: 1.00MB
+    Output buffer active time: 12.31s, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    Task output distribution: {count=1.00, p01=9B, p05=9B, p10=9B, p25=9B, p50=9B, p75=9B, p90=9B, p95=9B, p99=9B, max=9B}
+    Task input distribution: {count=1.00, p01=144B, p05=144B, p10=144B, p25=144B, p50=144B, p75=144B, p90=144B, p95=144B, p99=144B, max=144B}
+    Output layout: [count_37]
+    Output partitioning: SINGLE []
+    Aggregate[type = FINAL]
+    │   Layout: [count_37:bigint]
+    │   Estimates: {rows: 1 (9B), cpu: ?, memory: 9B, network: 0B}
+    │   CPU: 0.00ns (0.00%), Scheduled: 1.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (9B)
+    │   metrics:
+    │     'Accumulator update CPU time' = {duration=238.47us}
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[9969, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 121511, 463922], wallNanosBuckets=[11829, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 121171, 1094808]}
+    │     'CPU time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │     'Group by hash update CPU time' = {duration=0.00ns}
+    │     'Input rows distribution' = {count=1, p01=16.00, p05=16.00, p10=16.00, p25=16.00, p50=16.00, p75=16.00, p90=16.00, p95=16.00, p99=16.00, min=16.00, max=16.00}
+    │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+    │     'Scheduled time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │   Input avg.: 16.00 rows, Input std.dev.: 0.00%
+    │   count_37 := count(count_38)
+    └─ LocalExchange[partitioning = SINGLE]
+       │   Layout: [count_38:bigint]
+       │   Estimates: {rows: ? (?), cpu: 0, memory: 0B, network: 0B}
+       │   CPU: 1.00ms (0.00%), Scheduled: 1.00ms (0.00%), Blocked: 12.30s (2.59%), Output: 16 rows (144B)
+       │   metrics:
+       │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897469, bucketWidthSeconds=1, cpuNanosBuckets=[233694, 1079054], wallNanosBuckets=[234178, 1115345]}
+       │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=1.00, p25=1.00, p50=1.00, p75=1.00, p90=1.00, p95=2.00, p99=2.00, min=0.00, max=2.00}
+       │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │   Input avg.: 1.00 rows, Input std.dev.: 35.36%
+       └─ RemoteSource[sourceFragmentIds = [2]]
+              Layout: [count_38:bigint]
+              CPU: 1.00ms (0.00%), Scheduled: 1.00ms (0.00%), Blocked: 3.28m (41.36%), Output: 16 rows (144B)
+              metrics:
+                'Blocked time distribution (s)' = {count=16, p01=12.30, p05=12.30, p10=12.30, p25=12.30, p50=12.30, p75=12.30, p90=12.30, p95=12.30, p99=12.30, min=12.30, max=12.30}
+                'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897469, bucketWidthSeconds=1, cpuNanosBuckets=[458762, 554716], wallNanosBuckets=[638964, 585984]}
+                'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=1.00, p25=1.00, p50=1.00, p75=1.00, p90=1.00, p95=2.00, p99=2.00, min=0.00, max=2.00}
+                'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+              Input avg.: 1.00 rows, Input std.dev.: 35.36%
+
+Fragment 2 [HASH]
+    CPU: 39.15s, Scheduled: 1.83m, Blocked 4.39m (Input: 3.20m, Output: 0.00ns), Input: 1802773 rows (319.78MB); per task: avg.: 1802773.00 std.dev.: 0.00, Output: 16 rows (144B)
+    Peak Memory: 382.35MB, Tasks count: 1; per task: max: 382.35MB
+    Output buffer active time: 12.31s, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    Task output distribution: {count=1.00, p01=144B, p05=144B, p10=144B, p25=144B, p50=144B, p75=144B, p90=144B, p95=144B, p99=144B, max=144B}
+    Task input distribution: {count=1.00, p01=319.78MB, p05=319.78MB, p10=319.78MB, p25=319.78MB, p50=319.78MB, p75=319.78MB, p90=319.78MB, p95=319.78MB, p99=319.78MB, max=319.78MB}
+    Output layout: [count_38]
+    Output partitioning: SINGLE []
+    Aggregate[type = PARTIAL]
+    │   Layout: [count_38:bigint]
+    │   CPU: 165.00ms (0.21%), Scheduled: 10.10s (2.71%), Blocked: 0.00ns (0.00%), Output: 16 rows (144B)
+    │   metrics:
+    │     'Accumulator update CPU time' = {duration=0.00ns}
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[70163, 6935867, 1854611, 1829101, 7728572, 0, 0, 56705526, 7229996, 28355545, 47822547, 1216426, 2784713, 1439608], wallNanosBuckets=[72553, 12551818, 1918331, 40644968, 113634850, 0, 0, 9757793256, 32136387, 61091599, 69946787, 1225455, 2713068, 1834095]}
+    │     'CPU time distribution (s)' = {count=16, p01=0.01, p05=0.01, p10=0.01, p25=0.01, p50=0.01, p75=0.01, p90=0.02, p95=0.02, p99=0.02, min=0.01, max=0.02}
+    │     'Group by hash update CPU time' = {duration=0.00ns}
+    │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+    │     'Scheduled time distribution (s)' = {count=16, p01=0.01, p05=0.01, p10=0.01, p25=0.02, p50=0.04, p75=2.41, p90=2.42, p95=2.46, p99=2.46, min=0.01, max=2.46}
+    │   Input avg.: 0.00 rows, Input std.dev.: ?%
+    │   count_38 := count(*)
+    └─ FilterProject[filterPredicate = (bigint '1' < count)]
+       │   Layout: []
+       │   Estimates: {rows: ? (0B), cpu: ?, memory: 0B, network: 0B}/{rows: ? (0B), cpu: 0, memory: 0B, network: 0B}
+       │   CPU: 6.00s (7.52%), Scheduled: 6.07s (1.63%), Blocked: 0.00ns (0.00%), Output: 0 rows (0B)
+       │   metrics:
+       │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[26964, 3071182, 624773, 793720, 2683205, 0, 0, 13471097, 3193376, 13464516, 22792360, 397874, 1715438853, 4219681710], wallNanosBuckets=[27377, 3415056, 623395, 778425, 17769603, 0, 0, 36610284, 3353752, 28969881, 24475848, 396001, 1720107768, 4233713930]}
+       │     'CPU time distribution (s)' = {count=16, p01=0.02, p05=0.02, p10=0.03, p25=0.42, p50=0.42, p75=0.43, p90=0.43, p95=0.43, p99=0.43, min=0.02, max=0.43}
+       │     'Filter CPU time' = {duration=5.95s}
+       │     'Input rows distribution' = {count=16, p01=112048.00, p05=112048.00, p10=112055.00, p25=112292.00, p50=112608.00, p75=112748.00, p90=112786.00, p95=112798.00, p99=112798.00, min=112048.00, max=112798.00}
+       │     'Scheduled time distribution (s)' = {count=16, p01=0.02, p05=0.02, p10=0.03, p25=0.42, p50=0.43, p75=0.43, p90=0.44, p95=0.44, p99=0.44, min=0.02, max=0.44}
+       │   Input avg.: 112498.19 rows, Input std.dev.: 0.24%
+       └─ Project[]
+          │   Layout: [count:bigint]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          │   CPU: 65.00ms (0.08%), Scheduled: 107.00ms (0.03%), Blocked: 0.00ns (0.00%), Output: 1799971 rows (15.45MB)
+          │   metrics:
+          │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[21630, 2219376, 498891, 698330, 3003328, 0, 0, 12892860, 4555324, 12519330, 21396936, 637798, 3944218, 2937189], wallNanosBuckets=[21899, 16673891, 490664, 698195, 3262306, 0, 0, 20071559, 3785163, 19879522, 35021011, 628092, 3959638, 2919215]}
+          │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.01, p99=0.01, min=0.00, max=0.01}
+          │     'Input rows distribution' = {count=16, p01=112048.00, p05=112048.00, p10=112055.00, p25=112292.00, p50=112608.00, p75=112748.00, p90=112786.00, p95=112798.00, p99=112798.00, min=112048.00, max=112798.00}
+          │     'Projection CPU time' = {duration=482.00us}
+          │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.01, p90=0.01, p95=0.02, p99=0.02, min=0.00, max=0.02}
+          │   Input avg.: 112498.19 rows, Input std.dev.: 0.24%
+          └─ Aggregate[keys = [event_id]]
+             │   Layout: [event_id:varchar, count:bigint]
+             │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+             │   CPU: 17.07s (21.40%), Scheduled: 19.75s (5.30%), Blocked: 0.00ns (0.00%), Output: 1799971 rows (67.81MB)
+             │   metrics:
+             │     'Accumulator update CPU time' = {duration=1.78s}
+             │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[18615, 1968286, 462339, 569910, 3167335, 0, 0, 11059410, 2774522, 10926784, 17294574, 7688480998, 9289979444, 36212720], wallNanosBuckets=[17860, 1977436, 437866, 543148, 5032327, 0, 0, 12621945, 3598134, 15156968, 20923038, 8037522411, 11614348824, 36376221]}
+             │     'CPU time distribution (s)' = {count=16, p01=0.97, p05=0.97, p10=0.99, p25=1.06, p50=1.08, p75=1.10, p90=1.10, p95=1.11, p99=1.11, min=0.97, max=1.11}
+             │     'Group by hash update CPU time' = {duration=17.15s}
+             │     'Input rows distribution' = {count=16, p01=112048.00, p05=112048.00, p10=112055.00, p25=112292.00, p50=112608.00, p75=112748.00, p90=112786.00, p95=112798.00, p99=112798.00, min=112048.00, max=112798.00}
+             │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+             │     'Scheduled time distribution (s)' = {count=16, p01=1.00, p05=1.00, p10=1.03, p25=1.14, p50=1.30, p75=1.32, p90=1.34, p95=1.34, p99=1.34, min=1.00, max=1.34}
+             │   Input avg.: 112498.19 rows, Input std.dev.: 0.24%
+             │   count := count(*)
+             └─ Project[]
+                │   Layout: [event_id:varchar]
+                │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+                │   CPU: 90.00ms (0.11%), Scheduled: 153.00ms (0.04%), Blocked: 0.00ns (0.00%), Output: 1799971 rows (52.36MB)
+                │   metrics:
+                │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[40897, 3645323, 1188721, 1428408, 4121769, 0, 0, 19104084, 4611206, 17376491, 30470162, 2858750, 4808890], wallNanosBuckets=[39853, 3513061, 12802323, 1296104, 30666209, 0, 0, 19826278, 4316886, 38165195, 34252341, 2759553, 4543673]}
+                │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.01, p25=0.01, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.00, max=0.01}
+                │     'Input rows distribution' = {count=16, p01=112048.00, p05=112048.00, p10=112055.00, p25=112292.00, p50=112608.00, p75=112748.00, p90=112786.00, p95=112798.00, p99=112798.00, min=112048.00, max=112798.00}
+                │     'Projection CPU time' = {duration=238.15us}
+                │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.01, p25=0.01, p50=0.01, p75=0.01, p90=0.02, p95=0.03, p99=0.03, min=0.00, max=0.03}
+                │   Input avg.: 112498.19 rows, Input std.dev.: 0.24%
+                └─ Aggregate[type = FINAL, keys = [event_id, trip_id, event_type, event_time, zone_id, request_time, pickup_zone_id, distance_m, duration_s, base_fare_cents, tolls_cents, congestion_surcharge_cents, cbd_congestion_fee_cents, airport_fee_cents, tips_cents, driver_pay_cents, shared_request]]
+                   │   Layout: [event_id:varchar, trip_id:varchar, event_type:varchar, event_time:timestamp(6) with time zone, zone_id:integer, request_time:timestamp(6) with time zone, pickup_zone_id:integer, distance_m:integer, duration_s:integer, base_fare_cents:bigint, tolls_cents:bigint, congestion_surcharge_cents:bigint, cbd_congestion_fee_cents:bigint, airport_fee_cents:bigint, tips_cents:bigint, driver_pay_cents:bigint, shared_request:boolean]
+                   │   Estimates: {rows: ? (?), cpu: 256.85M, memory: ?, network: 0B}
+                   │   CPU: 12.88s (16.15%), Scheduled: 50.49s (13.56%), Blocked: 0.00ns (0.00%), Output: 1799971 rows (319.29MB)
+                   │   metrics:
+                   │     'Accumulator update CPU time' = {duration=0.00ns}
+                   │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[76055, 345185158, 195858585, 1734137040, 159016178, 0, 0, 817503903, 141731656, 581530314, 790611218, 6539836144, 1579009100], wallNanosBuckets=[103110, 515738833, 536987067, 5153702760, 992741463, 0, 0, 28646487256, 306997905, 3217976971, 1765348498, 6948309241, 2407305196]}
+                   │     'CPU time distribution (s)' = {count=16, p01=0.77, p05=0.77, p10=0.78, p25=0.79, p50=0.80, p75=0.82, p90=0.84, p95=0.85, p99=0.85, min=0.77, max=0.85}
+                   │     'Group by hash update CPU time' = {duration=15.10s}
+                   │     'Input rows distribution' = {count=16, p01=112214.00, p05=112214.00, p10=112228.00, p25=112463.00, p50=112780.00, p75=112939.00, p90=112966.00, p95=112967.00, p99=112967.00, min=112214.00, max=112967.00}
+                   │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+                   │     'Scheduled time distribution (s)' = {count=16, p01=1.20, p05=1.20, p10=1.30, p25=1.72, p50=3.76, p75=3.95, p90=4.09, p95=4.84, p99=4.84, min=1.20, max=4.84}
+                   │   Input avg.: 112673.31 rows, Input std.dev.: 0.24%
+                   └─ LocalExchange[partitioning = HASH, arguments = [event_id::varchar]]
+                      │   Layout: [event_id:varchar, trip_id:varchar, event_type:varchar, event_time:timestamp(6) with time zone, zone_id:integer, request_time:timestamp(6) with time zone, pickup_zone_id:integer, distance_m:integer, duration_s:integer, base_fare_cents:bigint, tolls_cents:bigint, congestion_surcharge_cents:bigint, cbd_congestion_fee_cents:bigint, airport_fee_cents:bigint, tips_cents:bigint, driver_pay_cents:bigint, shared_request:boolean]
+                      │   Estimates: {rows: 1802773 (256.85MB), cpu: 256.85M, memory: 0B, network: 0B}
+                      │   CPU: 1.07s (1.34%), Scheduled: 18.73s (5.03%), Blocked: 1.19m (15.01%), Output: 1802773 rows (319.78MB)
+                      │   metrics:
+                      │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897458, bucketWidthSeconds=1, cpuNanosBuckets=[33671793, 19093583, 9709689, 84782330, 0, 0, 282091693, 54016494, 172820893, 266087999], wallNanosBuckets=[69714287, 25125002, 15158613, 218428504, 0, 0, 14909494919, 104320386, 254712697, 448120332]}
+                      │     'CPU time distribution (s)' = {count=32, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.03, p75=0.05, p90=0.08, p95=0.09, p99=0.10, min=0.00, max=0.10}
+                      │     'Input rows distribution' = {count=32, p01=0.00, p05=0.00, p10=11.00, p25=30.00, p50=59488.00, p75=98949.00, p90=147896.00, p95=161812.00, p99=196354.00, min=0.00, max=196354.00}
+                      │     'Scheduled time distribution (s)' = {count=32, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.04, p75=0.10, p90=2.53, p95=2.57, p99=2.60, min=0.00, max=2.60}
+                      │   Input avg.: 56336.66 rows, Input std.dev.: 110.87%
+                      ├─ Project[]
+                      │  │   Layout: [event_id:varchar, trip_id:varchar, event_type:varchar, event_time:timestamp(6) with time zone, zone_id:integer, request_time:timestamp(6) with time zone, pickup_zone_id:integer, distance_m:integer, duration_s:integer, base_fare_cents:bigint, tolls_cents:bigint, congestion_surcharge_cents:bigint, cbd_congestion_fee_cents:bigint, airport_fee_cents:bigint, tips_cents:bigint, driver_pay_cents:bigint, shared_request:boolean]
+                      │  │   Estimates: {rows: 1799971 (255.45MB), cpu: 255.45M, memory: 0B, network: 0B}
+                      │  │   CPU: 64.00ms (0.08%), Scheduled: 152.00ms (0.04%), Blocked: 0.00ns (0.00%), Output: 1799971 rows (319.29MB)
+                      │  │   metrics:
+                      │  │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[247118, 2800399, 714256, 570215, 3773177, 0, 0, 12415703, 3910098, 17213674, 22312855], wallNanosBuckets=[305654, 3034110, 678000, 8573868, 34642288, 0, 0, 17743197, 7752475, 39343580, 39643239]}
+                      │  │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.01, p99=0.01, min=0.00, max=0.01}
+                      │  │     'Input rows distribution' = {count=16, p01=59488.00, p05=59488.00, p10=69066.00, p25=84127.00, p50=98949.00, p75=147896.00, p90=161812.00, p95=196354.00, p99=196354.00, min=59488.00, max=196354.00}
+                      │  │     'Projection CPU time' = {duration=3.09ms}
+                      │  │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.01, p75=0.01, p90=0.02, p95=0.04, p99=0.04, min=0.00, max=0.04}
+                      │  │   Input avg.: 112498.19 rows, Input std.dev.: 34.37%
+                      │  │   event_id := event_id_0
+                      │  │   trip_id := trip_id_1
+                      │  │   event_type := event_type_2
+                      │  │   event_time := event_time_3
+                      │  │   zone_id := zone_id_4
+                      │  │   request_time := request_time_5
+                      │  │   pickup_zone_id := pickup_zone_id_6
+                      │  │   distance_m := distance_m_7
+                      │  │   duration_s := duration_s_8
+                      │  │   base_fare_cents := base_fare_cents_9
+                      │  │   tolls_cents := tolls_cents_10
+                      │  │   congestion_surcharge_cents := congestion_surcharge_cents_11
+                      │  │   cbd_congestion_fee_cents := cbd_congestion_fee_cents_12
+                      │  │   airport_fee_cents := airport_fee_cents_13
+                      │  │   tips_cents := tips_cents_14
+                      │  │   driver_pay_cents := driver_pay_cents_15
+                      │  │   shared_request := shared_request_16
+                      │  └─ RemoteSource[sourceFragmentIds = [3]]
+                      │         Layout: [event_id_0:varchar, trip_id_1:varchar, event_type_2:varchar, event_time_3:timestamp(6) with time zone, zone_id_4:integer, request_time_5:timestamp(6) with time zone, pickup_zone_id_6:integer, distance_m_7:integer, duration_s_8:integer, base_fare_cents_9:bigint, tolls_cents_10:bigint, congestion_surcharge_cents_11:bigint, cbd_congestion_fee_cents_12:bigint, airport_fee_cents_13:bigint, tips_cents_14:bigint, driver_pay_cents_15:bigint, shared_request_16:boolean]
+                      │         CPU: 1.65s (2.07%), Scheduled: 4.03s (1.08%), Blocked: 1.67m (21.06%), Output: 1799971 rows (319.29MB)
+                      │         metrics:
+                      │           'Blocked time distribution (s)' = {count=16, p01=6.05, p05=6.05, p10=6.09, p25=6.24, p50=6.26, p75=6.33, p90=6.37, p95=6.41, p99=6.41, min=6.05, max=6.41}
+                      │           'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897458, bucketWidthSeconds=1, cpuNanosBuckets=[525097966, 287911086, 41620316, 91570587, 0, 0, 339608187, 21406189, 178535286, 163305204], wallNanosBuckets=[957684408, 707123947, 721570824, 260693291, 0, 0, 699124138, 43245534, 320924893, 320479650]}
+                      │           'CPU time distribution (s)' = {count=16, p01=0.05, p05=0.05, p10=0.05, p25=0.06, p50=0.09, p75=0.13, p90=0.22, p95=0.23, p99=0.23, min=0.05, max=0.23}
+                      │           'Input rows distribution' = {count=16, p01=59488.00, p05=59488.00, p10=69066.00, p25=84127.00, p50=98949.00, p75=147896.00, p90=161812.00, p95=196354.00, p99=196354.00, min=59488.00, max=196354.00}
+                      │           'Scheduled time distribution (s)' = {count=16, p01=0.07, p05=0.07, p10=0.09, p25=0.11, p50=0.18, p75=0.41, p90=0.58, p95=0.67, p99=0.67, min=0.07, max=0.67}
+                      │         Input avg.: 112498.19 rows, Input std.dev.: 34.37%
+                      └─ Project[]
+                         │   Layout: [event_id:varchar, trip_id:varchar, event_type:varchar, event_time:timestamp(6) with time zone, zone_id:integer, request_time:timestamp(6) with time zone, pickup_zone_id:integer, distance_m:integer, duration_s:integer, base_fare_cents:bigint, tolls_cents:bigint, congestion_surcharge_cents:bigint, cbd_congestion_fee_cents:bigint, airport_fee_cents:bigint, tips_cents:bigint, driver_pay_cents:bigint, shared_request:boolean]
+                         │   Estimates: {rows: 2802 (1.39MB), cpu: 1.39M, memory: 0B, network: 0B}
+                         │   CPU: 16.00ms (0.02%), Scheduled: 43.00ms (0.01%), Blocked: 0.00ns (0.00%), Output: 2802 rows (508.02kB)
+                         │   metrics:
+                         │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897457, bucketWidthSeconds=1, cpuNanosBuckets=[84279, 1354500, 2306827, 230147, 7087131, 0, 0, 5590625], wallNanosBuckets=[105949, 3915804, 3743703, 245313, 24198570, 0, 0, 10704451]}
+                         │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                         │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=11.00, p50=30.00, p75=265.00, p90=554.00, p95=1163.00, p99=1163.00, min=0.00, max=1163.00}
+                         │     'Projection CPU time' = {duration=595.15us}
+                         │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.01, p95=0.01, p99=0.01, min=0.00, max=0.01}
+                         │   Input avg.: 175.13 rows, Input std.dev.: 170.05%
+                         │   event_id := event_id_17
+                         │   trip_id := trip_id_18
+                         │   event_type := event_type_19
+                         │   event_time := event_time_20
+                         │   zone_id := zone_id_21
+                         │   request_time := request_time_22
+                         │   pickup_zone_id := pickup_zone_id_23
+                         │   distance_m := distance_m_24
+                         │   duration_s := duration_s_25
+                         │   base_fare_cents := base_fare_cents_26
+                         │   tolls_cents := tolls_cents_27
+                         │   congestion_surcharge_cents := congestion_surcharge_cents_28
+                         │   cbd_congestion_fee_cents := cbd_congestion_fee_cents_29
+                         │   airport_fee_cents := airport_fee_cents_30
+                         │   tips_cents := tips_cents_31
+                         │   driver_pay_cents := driver_pay_cents_32
+                         │   shared_request := shared_request_33
+                         └─ RemoteSource[sourceFragmentIds = [4]]
+                                Layout: [event_id_17:varchar, trip_id_18:varchar, event_type_19:varchar, event_time_20:timestamp(6) with time zone, zone_id_21:integer, request_time_22:timestamp(6) with time zone, pickup_zone_id_23:integer, distance_m_24:integer, duration_s_25:integer, base_fare_cents_26:bigint, tolls_cents_27:bigint, congestion_surcharge_cents_28:bigint, cbd_congestion_fee_cents_29:bigint, airport_fee_cents_30:bigint, tips_cents_31:bigint, driver_pay_cents_32:bigint, shared_request_33:boolean]
+                                CPU: 17.00ms (0.02%), Scheduled: 88.00ms (0.02%), Blocked: 1.53m (19.29%), Output: 2802 rows (508.02kB)
+                                metrics:
+                                  'Blocked time distribution (s)' = {count=16, p01=3.33, p05=3.33, p10=3.35, p25=5.91, p50=5.93, p75=6.30, p90=6.34, p95=6.35, p99=6.35, min=3.33, max=6.35}
+                                  'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897458, bucketWidthSeconds=1, cpuNanosBuckets=[1343354, 2437237, 0, 6794364, 0, 0, 6731547], wallNanosBuckets=[1413660, 9635541, 0, 34627151, 0, 0, 42203219]}
+                                  'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                                  'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=11.00, p50=30.00, p75=265.00, p90=554.00, p95=1163.00, p99=1163.00, min=0.00, max=1163.00}
+                                  'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.01, p90=0.01, p95=0.04, p99=0.04, min=0.00, max=0.04}
+                                Input avg.: 175.13 rows, Input std.dev.: 170.05%
+
+Fragment 3 [SOURCE]
+    CPU: 19.66s, Scheduled: 1.81m, Blocked 3.29s (Input: 0.00ns, Output: 3.29s), Input: 1799971 rows (326.35MB); per task: avg.: 1799971.00 std.dev.: 0.00, Output: 1799971 rows (319.32MB)
+    Peak Memory: 64.81MB, Tasks count: 1; per task: max: 64.81MB
+    Output buffer active time: 9.99s, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.34, p25=7.37, p50=24.56, p75=59.17, p90=98.02, p95=100.89, p99=100.89, min=0.00, max=100.89}
+    Task output distribution: {count=1.00, p01=319.32MB, p05=319.32MB, p10=319.32MB, p25=319.32MB, p50=319.32MB, p75=319.32MB, p90=319.32MB, p95=319.32MB, p99=319.32MB, max=319.32MB}
+    Task input distribution: {count=1.00, p01=326.35MB, p05=326.35MB, p10=326.35MB, p25=326.35MB, p50=326.35MB, p75=326.35MB, p90=326.35MB, p95=326.35MB, p99=326.35MB, max=326.35MB}
+    Output layout: [event_id_0, trip_id_1, event_type_2, event_time_3, zone_id_4, request_time_5, pickup_zone_id_6, distance_m_7, duration_s_8, base_fare_cents_9, tolls_cents_10, congestion_surcharge_cents_11, cbd_congestion_fee_cents_12, airport_fee_cents_13, tips_cents_14, driver_pay_cents_15, shared_request_16]
+    Output partitioning: HASH [event_id_0]
+    Aggregate[type = PARTIAL, keys = [event_id_0, trip_id_1, event_type_2, event_time_3, zone_id_4, request_time_5, pickup_zone_id_6, distance_m_7, duration_s_8, base_fare_cents_9, tolls_cents_10, congestion_surcharge_cents_11, cbd_congestion_fee_cents_12, airport_fee_cents_13, tips_cents_14, driver_pay_cents_15, shared_request_16]]
+    │   Layout: [event_id_0:varchar, trip_id_1:varchar, event_type_2:varchar, event_time_3:timestamp(6) with time zone, zone_id_4:integer, request_time_5:timestamp(6) with time zone, pickup_zone_id_6:integer, distance_m_7:integer, duration_s_8:integer, base_fare_cents_9:bigint, tolls_cents_10:bigint, congestion_surcharge_cents_11:bigint, cbd_congestion_fee_cents_12:bigint, airport_fee_cents_13:bigint, tips_cents_14:bigint, driver_pay_cents_15:bigint, shared_request_16:boolean]
+    │   Estimates: {rows: 1799971 (255.45MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 7.91s (9.92%), Scheduled: 51.44s (13.81%), Blocked: 3.29s (0.69%), Output: 1799971 rows (319.32MB)
+    │   metrics:
+    │     'Accumulator update CPU time' = {duration=0.00ns}
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897458, bucketWidthSeconds=1, cpuNanosBuckets=[2165074162, 171019624, 25478207, 9029745, 0, 0, 291832151, 169451942, 381070529, 541404699], wallNanosBuckets=[7161813440, 6558451022, 67834669, 16796358, 0, 0, 1992799397, 1925456402, 6040819395, 13410042861]}
+    │     'CPU time distribution (s)' = {count=5796, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.01, min=0.00, max=0.01}
+    │     'Group by hash update CPU time' = {duration=1.38s}
+    │     'Input rows distribution' = {count=5796, p01=43.50, p05=57.74, p10=73.23, p25=194.51, p50=350.48, p75=414.26, p90=472.52, p95=495.96, p99=524.56, min=1.00, max=560.00}
+    │     'Input rows processed without partial aggregation enabled' = LongCount{total=1659272}
+    │     'Scheduled time distribution (s)' = {count=5796, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.01, p90=0.02, p95=0.03, p99=0.07, min=0.00, max=1.08}
+    │   Input avg.: 310.55 rows, Input std.dev.: 45.91%
+    └─ TableScan[table = iceberg:trips.events_raw$data@8140733851633464928 constraint on [event_time]]
+           Layout: [event_id_0:varchar, trip_id_1:varchar, event_type_2:varchar, event_time_3:timestamp(6) with time zone, zone_id_4:integer, request_time_5:timestamp(6) with time zone, pickup_zone_id_6:integer, distance_m_7:integer, duration_s_8:integer, base_fare_cents_9:bigint, tolls_cents_10:bigint, congestion_surcharge_cents_11:bigint, cbd_congestion_fee_cents_12:bigint, airport_fee_cents_13:bigint, tips_cents_14:bigint, driver_pay_cents_15:bigint, shared_request_16:boolean]
+           Estimates: {rows: 1799971 (255.45MB), cpu: 255.45M, memory: 0B, network: 0B}
+           CPU: 11.59s (14.53%), Scheduled: 55.48s (14.90%), Blocked: 0.00ns (0.00%), Output: 1799971 rows (326.35MB)
+           connector metrics:
+             'ParquetReaderCompressionFormat_ZSTD' = LongCount{total=38777709}
+             'ParquetSelectedPositionsPushdowns' = LongCount{total=0}
+             'bytesReadExternally' = LongCount{total=48906215}
+             'bytesReadFromCache' = LongCount{total=64180848}
+           splits generation metrics:
+             'dataFileSizeBytes' = LongCount{total=64180848}
+             'dataFiles' = LongCount{total=5796}
+             'dataManifests' = LongCount{total=1}
+             'deleteFileSizeBytes' = LongCount{total=0}
+             'deleteManifests' = LongCount{total=0}
+             'deletionVectorFiles' = LongCount{total=0}
+             'equalityDeleteFiles' = LongCount{total=0}
+             'positionalDeleteFiles' = LongCount{total=0}
+             'projectedFieldIds' = IntList[integers=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]]
+             'scanPlanningDuration' = {duration=8.71s}
+             'skippedDataManifests' = LongCount{total=37}
+             'skippedDeleteManifests' = LongCount{total=0}
+           metrics:
+             'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897458, bucketWidthSeconds=1, cpuNanosBuckets=[826582546, 838699933, 139272443, 50569464, 0, 0, 2193699392, 1087125471, 2905594243, 3548472242], wallNanosBuckets=[4332862407, 3133160484, 464237953, 139577519, 0, 0, 10531436727, 4374304356, 18460219640, 14041916897]}
+             'CPU time distribution (s)' = {count=5796, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.01, min=0.00, max=0.04}
+             'Input rows distribution' = {count=5796, p01=43.55, p05=57.86, p10=73.15, p25=193.32, p50=350.44, p75=414.28, p90=472.53, p95=495.95, p99=524.56, min=1.00, max=560.00}
+             'Scheduled time distribution (s)' = {count=5796, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.01, p90=0.02, p95=0.02, p99=0.05, min=0.00, max=2.42}
+           Input avg.: 310.55 rows, Input std.dev.: 45.91%
+           pickup_zone_id_6 := 7:pickup_zone_id:integer
+           request_time_5 := 6:request_time:timestamp(6) with time zone
+           tolls_cents_10 := 11:tolls_cents:bigint
+           trip_id_1 := 2:trip_id:varchar
+           distance_m_7 := 8:distance_m:integer
+           duration_s_8 := 9:duration_s:integer
+           congestion_surcharge_cents_11 := 12:congestion_surcharge_cents:bigint
+           zone_id_4 := 5:zone_id:integer
+           airport_fee_cents_13 := 14:airport_fee_cents:bigint
+           shared_request_16 := 17:shared_request:boolean
+           cbd_congestion_fee_cents_12 := 13:cbd_congestion_fee_cents:bigint
+           tips_cents_14 := 15:tips_cents:bigint
+           event_time_3 := 4:event_time:timestamp(6) with time zone
+               :: [[2025-02-26 00:00:00.000000 UTC, 2025-02-27 00:00:00.000000 UTC)]
+           event_id_0 := 1:event_id:varchar
+           base_fare_cents_9 := 10:base_fare_cents:bigint
+           driver_pay_cents_15 := 16:driver_pay_cents:bigint
+           event_type_2 := 3:event_type:varchar
+           Input: 1799971 rows (326.35MB), Physical input: 61.21MB, Physical input time: 370.32ms, Splits: 5796, Splits generation wait time: 1682.82ms
+
+Fragment 4 [SOURCE]
+    CPU: 21.20s, Scheduled: 2.60m, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 2802 rows (508.63kB); per task: avg.: 2802.00 std.dev.: 0.00, Output: 2802 rows (506.60kB)
+    Peak Memory: 8.61MB, Tasks count: 1; per task: max: 22.86MB
+    Output buffer active time: 6.58s, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.02, p50=0.08, p75=0.33, p90=0.58, p95=0.73, p99=1.03, min=0.00, max=1.11}
+    Task output distribution: {count=1.00, p01=506.60kB, p05=506.60kB, p10=506.60kB, p25=506.60kB, p50=506.60kB, p75=506.60kB, p90=506.60kB, p95=506.60kB, p99=506.60kB, max=506.60kB}
+    Task input distribution: {count=1.00, p01=508.63kB, p05=508.63kB, p10=508.63kB, p25=508.63kB, p50=508.63kB, p75=508.63kB, p90=508.63kB, p95=508.63kB, p99=508.63kB, max=508.63kB}
+    Output layout: [event_id_17, trip_id_18, event_type_19, event_time_20, zone_id_21, request_time_22, pickup_zone_id_23, distance_m_24, duration_s_25, base_fare_cents_26, tolls_cents_27, congestion_surcharge_cents_28, cbd_congestion_fee_cents_29, airport_fee_cents_30, tips_cents_31, driver_pay_cents_32, shared_request_33]
+    Output partitioning: HASH [event_id_17]
+    Aggregate[type = PARTIAL, keys = [event_id_17, trip_id_18, event_type_19, event_time_20, zone_id_21, request_time_22, pickup_zone_id_23, distance_m_24, duration_s_25, base_fare_cents_26, tolls_cents_27, congestion_surcharge_cents_28, cbd_congestion_fee_cents_29, airport_fee_cents_30, tips_cents_31, driver_pay_cents_32, shared_request_33]]
+    │   Layout: [event_id_17:varchar, trip_id_18:varchar, event_type_19:varchar, event_time_20:timestamp(6) with time zone, zone_id_21:integer, request_time_22:timestamp(6) with time zone, pickup_zone_id_23:integer, distance_m_24:integer, duration_s_25:integer, base_fare_cents_26:bigint, tolls_cents_27:bigint, congestion_surcharge_cents_28:bigint, cbd_congestion_fee_cents_29:bigint, airport_fee_cents_30:bigint, tips_cents_31:bigint, driver_pay_cents_32:bigint, shared_request_33:boolean]
+    │   Estimates: {rows: 2802 (1.39MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 626.00ms (0.78%), Scheduled: 11.80s (3.17%), Blocked: 0.00ns (0.00%), Output: 2802 rows (506.60kB)
+    │   metrics:
+    │     'Accumulator update CPU time' = {duration=0.00ns}
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897458, bucketWidthSeconds=1, cpuNanosBuckets=[86603144, 132051570, 110371190, 101715981, 0, 0, 66518296], wallNanosBuckets=[672130161, 509231431, 1083309090, 1183159721, 0, 0, 5099193004]}
+    │     'CPU time distribution (s)' = {count=2147, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.01}
+    │     'Group by hash update CPU time' = {duration=411.07ms}
+    │     'Input rows distribution' = {count=2147, p01=1.00, p05=1.00, p10=1.00, p25=1.00, p50=1.00, p75=1.39, p90=2.00, p95=2.39, p99=3.18, min=1.00, max=6.00}
+    │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+    │     'Scheduled time distribution (s)' = {count=2147, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.01, p99=0.03, min=0.00, max=2.42}
+    │   Input avg.: 1.31 rows, Input std.dev.: 45.62%
+    └─ TableScan[table = iceberg:trips.events_late$data@3379173773543528342 constraint on [event_time]]
+           Layout: [event_id_17:varchar, trip_id_18:varchar, event_type_19:varchar, event_time_20:timestamp(6) with time zone, zone_id_21:integer, request_time_22:timestamp(6) with time zone, pickup_zone_id_23:integer, distance_m_24:integer, duration_s_25:integer, base_fare_cents_26:bigint, tolls_cents_27:bigint, congestion_surcharge_cents_28:bigint, cbd_congestion_fee_cents_29:bigint, airport_fee_cents_30:bigint, tips_cents_31:bigint, driver_pay_cents_32:bigint, shared_request_33:boolean]
+           Estimates: {rows: 2802 (1.39MB), cpu: 1.39M, memory: 0B, network: 0B}
+           CPU: 20.55s (25.76%), Scheduled: 2.40m (38.66%), Blocked: 0.00ns (0.00%), Output: 2802 rows (508.63kB)
+           connector metrics:
+             'ParquetReaderCompressionFormat_ZSTD' = LongCount{total=1725884}
+             'ParquetSelectedPositionsPushdowns' = LongCount{total=0}
+             'bytesReadExternally' = LongCount{total=951022463}
+             'bytesReadFromCache' = LongCount{total=2261545503}
+           splits generation metrics:
+             'dataFileSizeBytes' = LongCount{total=2261545503}
+             'dataFiles' = LongCount{total=2147}
+             'dataManifests' = LongCount{total=32}
+             'deleteFileSizeBytes' = LongCount{total=0}
+             'deleteManifests' = LongCount{total=0}
+             'deletionVectorFiles' = LongCount{total=0}
+             'equalityDeleteFiles' = LongCount{total=0}
+             'positionalDeleteFiles' = LongCount{total=0}
+             'projectedFieldIds' = IntList[integers=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]]
+             'scanPlanningDuration' = {duration=26.00ms}
+             'skippedDataManifests' = LongCount{total=22}
+             'skippedDeleteManifests' = LongCount{total=0}
+           metrics:
+             'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797897458, bucketWidthSeconds=1, cpuNanosBuckets=[6121631725, 4973873400, 6577631293, 1463529014, 0, 0, 1408540525], wallNanosBuckets=[25455394389, 22746716587, 29733009693, 26136265157, 0, 0, 40157643508]}
+             'CPU time distribution (s)' = {count=2147, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.02, p95=0.05, p99=0.12, min=0.00, max=0.22}
+             'Input rows distribution' = {count=2147, p01=1.00, p05=1.00, p10=1.00, p25=1.00, p50=1.00, p75=1.39, p90=2.00, p95=2.39, p99=3.18, min=1.00, max=6.00}
+             'Scheduled time distribution (s)' = {count=2147, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.01, p75=0.05, p90=0.18, p95=0.33, p99=0.45, min=0.00, max=2.47}
+           Input avg.: 1.31 rows, Input std.dev.: 45.62%
+           duration_s_25 := 9:duration_s:integer
+           zone_id_21 := 5:zone_id:integer
+           pickup_zone_id_23 := 7:pickup_zone_id:integer
+           event_time_20 := 4:event_time:timestamp(6) with time zone
+               :: [[2025-02-26 00:00:00.000000 UTC, 2025-02-27 00:00:00.000000 UTC)]
+           tolls_cents_27 := 11:tolls_cents:bigint
+           congestion_surcharge_cents_28 := 12:congestion_surcharge_cents:bigint
+           driver_pay_cents_32 := 16:driver_pay_cents:bigint
+           distance_m_24 := 8:distance_m:integer
+           base_fare_cents_26 := 10:base_fare_cents:bigint
+           cbd_congestion_fee_cents_29 := 13:cbd_congestion_fee_cents:bigint
+           airport_fee_cents_30 := 14:airport_fee_cents:bigint
+           event_id_17 := 1:event_id:varchar
+           trip_id_18 := 2:trip_id:varchar
+           request_time_22 := 6:request_time:timestamp(6) with time zone
+           shared_request_33 := 17:shared_request:boolean
+           event_type_19 := 3:event_type:varchar
+           tips_cents_31 := 15:tips_cents:bigint
+           Input: 2802 rows (508.63kB), Physical input: 2.11GB, Physical input time: 58.33s, Splits: 2147, Splits generation wait time: 24.14ms
+
+

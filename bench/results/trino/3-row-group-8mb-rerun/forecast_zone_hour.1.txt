@@ -1,0 +1,767 @@
+Trino version: 484
+Queued: 244.29us, Analysis: 37.82ms, Planning: 85.40ms, Execution: 539.42ms, Finishing: 0.00ns
+Fragment 1 [HASH]
+    CPU: 2.69s, Scheduled: 2.76s, Blocked 5.02s (Input: 2.53s, Output: 0.00ns), Input: 368794 rows (28.35MB); per task: avg.: 368794.00 std.dev.: 0.00, Output: 149814 rows (13.26MB)
+    Peak Memory: 10.32MB, Tasks count: 1; per task: max: 10.32MB
+    Output buffer active time: 333.02ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.07, p75=0.32, p90=1.86, p95=9.63, p99=32.26, min=0.00, max=32.26}
+    Task output distribution: {count=1.00, p01=13.26MB, p05=13.26MB, p10=13.26MB, p25=13.26MB, p50=13.26MB, p75=13.26MB, p90=13.26MB, p95=13.26MB, p99=13.26MB, max=13.26MB}
+    Task input distribution: {count=1.00, p01=28.35MB, p05=28.35MB, p10=28.35MB, p25=28.35MB, p50=28.35MB, p75=28.35MB, p90=28.35MB, p95=28.35MB, p99=28.35MB, max=28.35MB}
+    Output layout: [id, borough, expr_19, expr_34, expr_54, expr_55, expr_56, expr_74, expr_75]
+    Output partitioning: SINGLE []
+    Project[]
+    │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_54:double, expr_55:double, expr_56:double, expr_74:varchar(10), expr_75:timestamp(6) with time zone]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   CPU: 99.00ms (3.38%), Scheduled: 101.00ms (3.35%), Blocked: 0.00ns (0.00%), Output: 149814 rows (13.26MB)
+    │   metrics:
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[93278297], wallNanosBuckets=[95800229]}
+    │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.01, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.00, max=0.01}
+    │     'Input rows distribution' = {count=16, p01=5740.00, p05=5740.00, p10=5740.00, p25=7462.00, p50=9184.00, p75=10906.00, p90=12628.00, p95=15498.00, p99=15498.00, min=5740.00, max=15498.00}
+    │     'Projection CPU time' = {duration=90.58ms}
+    │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.01, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.00, max=0.01}
+    │   Input avg.: 9363.38 rows, Input std.dev.: 27.82%
+    │   expr_74 := (CASE WHEN ($operator$subtract(expr_73, interval day(2) to second(0) '14 00:00:00') <= expr_19) THEN varchar(10) 'holdout' ELSE varchar(10) 'validation' END)
+    │   expr_75 := $operator$subtract(expr_73, interval day(2) to second(0) '14 00:00:00')
+    └─ CrossJoin[]
+       │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_54:double, expr_55:double, expr_56:double, expr_73:timestamp(6) with time zone]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: 13B, network: 0B}
+       │   CPU: 3.00ms (0.10%), Scheduled: 4.00ms (0.13%), Blocked: 565.00ms (5.45%), Output: 149814 rows (11.37MB)
+       │   Distribution: REPLICATED
+       ├─ Project[]
+       │  │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_54:double, expr_55:double, expr_56:double]
+       │  │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │  │   CPU: 613.00ms (20.91%), Scheduled: 638.00ms (21.17%), Blocked: 0.00ns (0.00%), Output: 149814 rows (9.52MB)
+       │  │   metrics:
+       │  │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[612881845], wallNanosBuckets=[637895838]}
+       │  │     'CPU time distribution (s)' = {count=16, p01=0.03, p05=0.03, p10=0.03, p25=0.04, p50=0.04, p75=0.04, p90=0.04, p95=0.05, p99=0.05, min=0.03, max=0.05}
+       │  │     'Input rows distribution' = {count=16, p01=5740.00, p05=5740.00, p10=5740.00, p25=7462.00, p50=9184.00, p75=10906.00, p90=12628.00, p95=15498.00, p99=15498.00, min=5740.00, max=15498.00}
+       │  │     'Projection CPU time' = {duration=632.90ms}
+       │  │     'Scheduled time distribution (s)' = {count=16, p01=0.03, p05=0.03, p10=0.03, p25=0.04, p50=0.04, p75=0.04, p90=0.05, p95=0.05, p99=0.05, min=0.03, max=0.05}
+       │  │   Input avg.: 9363.38 rows, Input std.dev.: 27.82%
+       │  │   expr_54 := CAST(lag AS double)
+       │  │   expr_55 := $operator$divide(CAST($operator$add($operator$add($operator$add(lag, lag_43), lag_44), lag_45) AS double), double '4.0')
+       │  │   expr_56 := $operator$multiply($operator$add($operator$add($operator$add($operator$multiply(CAST(lag AS double), double '0.4'), $operator$multiply(CAST(lag_43 AS double), double '0.3')), $operator$multiply(CAST(lag_44 AS double), double '0.2')), $operator$multiply(CAST(lag_45 AS double), double '0.1')), least(greatest(COALESCE($operator$divide(CAST(sum AS double), LET(nullif::[double] = $operator$divide(CAST(sum_52 AS double), double '4.0'), (CASE WHEN (nullif = double '0.0') THEN null::double ELSE nullif END))), double '1.0'), double '0.8'), double '1.25'))
+       │  └─ FilterProject[filterPredicate = (count = bigint '840')]
+       │     │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, sum:bigint, sum_52:bigint]
+       │     │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}/{rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │     │   CPU: 69.00ms (2.35%), Scheduled: 69.00ms (2.29%), Blocked: 0.00ns (0.00%), Output: 149814 rows (13.37MB)
+       │     │   metrics:
+       │     │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[69204209], wallNanosBuckets=[69097099]}
+       │     │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.00, max=0.01}
+       │     │     'Filter CPU time' = {duration=58.36ms}
+       │     │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │     │     'Projection CPU time' = {duration=7.89ms}
+       │     │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.00, max=0.01}
+       │     │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │     └─ Project[]
+       │        │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, sum:bigint, sum_52:bigint, count:bigint]
+       │        │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │        │   CPU: 4.00ms (0.14%), Scheduled: 4.00ms (0.13%), Blocked: 0.00ns (0.00%), Output: 368793 rows (36.08MB)
+       │        │   metrics:
+       │        │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[3779088], wallNanosBuckets=[3590173]}
+       │        │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │        │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │        │     'Projection CPU time' = {duration=247.49us}
+       │        │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │        │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │        └─ Window[partitionBy = [<id>], orderBy = [<expr_19 ASC NULLS LAST>]]
+       │           │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, sum:bigint, sum_52:bigint, expr_53:bigint, count:bigint]
+       │           │   CPU: 269.00ms (9.17%), Scheduled: 273.00ms (9.06%), Blocked: 0.00ns (0.00%), Output: 368793 rows (39.25MB)
+       │           │   metrics:
+       │           │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[268787720], wallNanosBuckets=[273376104]}
+       │           │     'CPU time distribution (s)' = {count=16, p01=0.01, p05=0.01, p10=0.01, p25=0.02, p50=0.02, p75=0.02, p90=0.02, p95=0.02, p99=0.02, min=0.01, max=0.02}
+       │           │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │           │     'Scheduled time distribution (s)' = {count=16, p01=0.01, p05=0.01, p10=0.01, p25=0.02, p50=0.02, p75=0.02, p90=0.02, p95=0.02, p99=0.02, min=0.01, max=0.02}
+       │           │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │           │   count := count() ROWS expr_53 PRECEDING CURRENT_ROW
+       │           └─ FilterProject[filterPredicate = (CASE WHEN (integer '0' <= expr_49) THEN boolean 'true' ELSE CAST(fail(integer '15', varchar 'Window frame offset value must not be negative or null') AS boolean) END)]
+       │              │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, sum:bigint, sum_52:bigint, expr_53:bigint]
+       │              │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}/{rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │              │   CPU: 86.00ms (2.93%), Scheduled: 94.00ms (3.12%), Blocked: 0.00ns (0.00%), Output: 368793 rows (36.08MB)
+       │              │   metrics:
+       │              │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[86662882], wallNanosBuckets=[93771094]}
+       │              │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.00, max=0.01}
+       │              │     'Filter CPU time' = {duration=71.70ms}
+       │              │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │              │     'Projection CPU time' = {duration=16.68ms}
+       │              │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.00, max=0.01}
+       │              │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │              │   expr_53 := CAST(expr_49 AS bigint)
+       │              └─ Project[]
+       │                 │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, sum:bigint, expr_49:integer, sum_52:bigint]
+       │                 │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │                 │   CPU: 3.00ms (0.10%), Scheduled: 4.00ms (0.13%), Blocked: 0.00ns (0.00%), Output: 368793 rows (34.68MB)
+       │                 │   metrics:
+       │                 │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[3383142], wallNanosBuckets=[3843755]}
+       │                 │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                 │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │                 │     'Projection CPU time' = {duration=345.45us}
+       │                 │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                 │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │                 └─ Window[partitionBy = [<id>], orderBy = [<expr_19 ASC NULLS LAST>]]
+       │                    │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, sum:bigint, expr_49:integer, expr_50:bigint, expr_51:bigint, sum_52:bigint]
+       │                    │   CPU: 280.00ms (9.55%), Scheduled: 285.00ms (9.46%), Blocked: 0.00ns (0.00%), Output: 368793 rows (41.01MB)
+       │                    │   metrics:
+       │                    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[280920058], wallNanosBuckets=[285775245]}
+       │                    │     'CPU time distribution (s)' = {count=16, p01=0.01, p05=0.01, p10=0.02, p25=0.02, p50=0.02, p75=0.02, p90=0.02, p95=0.02, p99=0.02, min=0.01, max=0.02}
+       │                    │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │                    │     'Scheduled time distribution (s)' = {count=16, p01=0.01, p05=0.01, p10=0.02, p25=0.02, p50=0.02, p75=0.02, p90=0.02, p95=0.02, p99=0.02, min=0.01, max=0.02}
+       │                    │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │                    │   sum_52 := sum(expr_34) ROWS expr_50 PRECEDING expr_51 PRECEDING
+       │                    └─ FilterProject[filterPredicate = (CASE WHEN (integer '0' <= expr_35) THEN boolean 'true' ELSE CAST(fail(integer '15', varchar 'Window frame offset value must not be negative or null') AS boolean) END)]
+       │                       │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, sum:bigint, expr_49:integer, expr_50:bigint, expr_51:bigint]
+       │                       │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}/{rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │                       │   CPU: 11.00ms (0.38%), Scheduled: 11.00ms (0.36%), Blocked: 0.00ns (0.00%), Output: 368793 rows (37.84MB)
+       │                       │   metrics:
+       │                       │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[10586663], wallNanosBuckets=[11243948]}
+       │                       │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                       │     'Filter CPU time' = {duration=3.41ms}
+       │                       │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │                       │     'Projection CPU time' = {duration=2.45ms}
+       │                       │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                       │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │                       │   expr_49 := integer '839'
+       │                       │   expr_50 := bigint '839'
+       │                       │   expr_51 := CAST(expr_35 AS bigint)
+       │                       └─ Project[]
+       │                          │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_35:integer, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, sum:bigint]
+       │                          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │                          │   CPU: 2.00ms (0.07%), Scheduled: 2.00ms (0.07%), Blocked: 0.00ns (0.00%), Output: 368793 rows (31.51MB)
+       │                          │   metrics:
+       │                          │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[2704344], wallNanosBuckets=[2607890]}
+       │                          │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                          │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │                          │     'Projection CPU time' = {duration=250.64us}
+       │                          │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                          │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │                          └─ Window[partitionBy = [<id>], orderBy = [<expr_19 ASC NULLS LAST>]]
+       │                             │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_35:integer, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, expr_47:bigint, expr_48:bigint, sum:bigint]
+       │                             │   CPU: 377.00ms (12.86%), Scheduled: 383.00ms (12.71%), Blocked: 0.00ns (0.00%), Output: 368793 rows (37.84MB)
+       │                             │   metrics:
+       │                             │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[377293721], wallNanosBuckets=[383017610]}
+       │                             │     'CPU time distribution (s)' = {count=16, p01=0.02, p05=0.02, p10=0.02, p25=0.02, p50=0.02, p75=0.03, p90=0.03, p95=0.03, p99=0.03, min=0.02, max=0.03}
+       │                             │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │                             │     'Scheduled time distribution (s)' = {count=16, p01=0.02, p05=0.02, p10=0.02, p25=0.02, p50=0.02, p75=0.03, p90=0.03, p95=0.03, p99=0.03, min=0.02, max=0.03}
+       │                             │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │                             │   sum := sum(expr_34) ROWS expr_47 PRECEDING expr_48 PRECEDING
+       │                             └─ FilterProject[filterPredicate = (CASE WHEN (integer '0' <= expr_35) THEN boolean 'true' ELSE CAST(fail(integer '15', varchar 'Window frame offset value must not be negative or null') AS boolean) END)]
+       │                                │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_35:integer, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint, expr_47:bigint, expr_48:bigint]
+       │                                │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}/{rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │                                │   CPU: 195.00ms (6.65%), Scheduled: 195.00ms (6.47%), Blocked: 0.00ns (0.00%), Output: 368793 rows (34.68MB)
+       │                                │   metrics:
+       │                                │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[195056534], wallNanosBuckets=[194812077]}
+       │                                │     'CPU time distribution (s)' = {count=16, p01=0.01, p05=0.01, p10=0.01, p25=0.01, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.01, max=0.01}
+       │                                │     'Filter CPU time' = {duration=171.38ms}
+       │                                │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │                                │     'Projection CPU time' = {duration=18.94ms}
+       │                                │     'Scheduled time distribution (s)' = {count=16, p01=0.01, p05=0.01, p10=0.01, p25=0.01, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.01, max=0.01}
+       │                                │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │                                │   expr_47 := bigint '335'
+       │                                │   expr_48 := CAST(expr_35 AS bigint)
+       │                                └─ Project[]
+       │                                   │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_35:integer, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint]
+       │                                   │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │                                   │   CPU: 3.00ms (0.10%), Scheduled: 3.00ms (0.10%), Blocked: 0.00ns (0.00%), Output: 368793 rows (28.35MB)
+       │                                   │   metrics:
+       │                                   │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[3198907], wallNanosBuckets=[3092706]}
+       │                                   │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                                   │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │                                   │     'Projection CPU time' = {duration=276.61us}
+       │                                   │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                                   │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │                                   └─ Window[partitionBy = [id], orderBy = [expr_19 ASC NULLS LAST]]
+       │                                      │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_35:integer, expr_39:bigint, expr_40:bigint, expr_41:bigint, expr_42:bigint, lag:bigint, lag_43:bigint, lag_44:bigint, lag_45:bigint]
+       │                                      │   CPU: 636.00ms (21.69%), Scheduled: 656.00ms (21.77%), Blocked: 0.00ns (0.00%), Output: 368793 rows (41.01MB)
+       │                                      │   metrics:
+       │                                      │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[636025861], wallNanosBuckets=[656038181]}
+       │                                      │     'CPU time distribution (s)' = {count=16, p01=0.03, p05=0.03, p10=0.03, p25=0.04, p50=0.04, p75=0.04, p90=0.05, p95=0.05, p99=0.05, min=0.03, max=0.05}
+       │                                      │     'Input rows distribution' = {count=16, p01=14130.00, p05=14130.00, p10=14130.00, p25=18369.00, p50=22608.00, p75=26847.00, p90=31086.00, p95=38151.00, p99=38151.00, min=14130.00, max=38151.00}
+       │                                      │     'Scheduled time distribution (s)' = {count=16, p01=0.03, p05=0.03, p10=0.03, p25=0.04, p50=0.04, p75=0.05, p90=0.05, p95=0.05, p99=0.05, min=0.03, max=0.05}
+       │                                      │   Input avg.: 23049.56 rows, Input std.dev.: 27.82%
+       │                                      │   lag := lag(expr_34, expr_39) RANGE UNBOUNDED_PRECEDING CURRENT_ROW
+       │                                      │   lag_43 := lag(expr_34, expr_40) RANGE UNBOUNDED_PRECEDING CURRENT_ROW
+       │                                      │   lag_44 := lag(expr_34, expr_41) RANGE UNBOUNDED_PRECEDING CURRENT_ROW
+       │                                      │   lag_45 := lag(expr_34, expr_42) RANGE UNBOUNDED_PRECEDING CURRENT_ROW
+       │                                      └─ LocalExchange[partitioning = HASH, arguments = [id::integer]]
+       │                                         │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_35:integer, expr_39:bigint, expr_40:bigint, expr_41:bigint, expr_42:bigint]
+       │                                         │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │                                         │   CPU: 25.00ms (0.85%), Scheduled: 27.00ms (0.90%), Blocked: 2.17s (20.94%), Output: 368793 rows (28.35MB)
+       │                                         │   metrics:
+       │                                         │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[23754261], wallNanosBuckets=[23866969]}
+       │                                         │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                                         │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=8580.00, p25=26622.00, p50=26624.00, p75=26694.00, p90=26910.00, p95=27136.00, p99=27136.00, min=0.00, max=27136.00}
+       │                                         │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                                         │   Input avg.: 23049.56 rows, Input std.dev.: 34.55%
+       │                                         └─ RemoteSource[sourceFragmentIds = [2]]
+       │                                                Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_35:integer, expr_39:bigint, expr_40:bigint, expr_41:bigint, expr_42:bigint]
+       │                                                CPU: 2.00ms (0.07%), Scheduled: 2.00ms (0.07%), Blocked: 2.23s (21.52%), Output: 368793 rows (28.35MB)
+       │                                                metrics:
+       │                                                  'Blocked time distribution (s)' = {count=16, p01=0.14, p05=0.14, p10=0.14, p25=0.14, p50=0.14, p75=0.14, p90=0.14, p95=0.14, p99=0.14, min=0.14, max=0.14}
+       │                                                  'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[2273370], wallNanosBuckets=[2296301]}
+       │                                                  'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                                                  'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=8580.00, p25=26622.00, p50=26624.00, p75=26694.00, p90=26910.00, p95=27136.00, p99=27136.00, min=0.00, max=27136.00}
+       │                                                  'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │                                                Input avg.: 23049.56 rows, Input std.dev.: 34.55%
+       └─ LocalExchange[partitioning = SINGLE]
+          │   Layout: [expr_73:timestamp(6) with time zone]
+          │   Estimates: {rows: 1 (13B), cpu: 0, memory: 0B, network: 0B}
+          │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 21.00ms (0.20%), Output: 1 row (13B)
+          │   metrics:
+          │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[185333], wallNanosBuckets=[212610]}
+          │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+          │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+          └─ RemoteSource[sourceFragmentIds = [8]]
+                 Layout: [expr_73:timestamp(6) with time zone]
+                 CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 301.00ms (2.90%), Output: 1 row (13B)
+                 metrics:
+                   'Blocked time distribution (s)' = {count=16, p01=0.02, p05=0.02, p10=0.02, p25=0.02, p50=0.02, p75=0.02, p90=0.02, p95=0.02, p99=0.02, min=0.02, max=0.02}
+                   'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[24126], wallNanosBuckets=[26155]}
+                   'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                   'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+                   'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                 Input avg.: 0.06 rows, Input std.dev.: 387.30%
+
+Fragment 2 [SOURCE]
+    CPU: 132.45ms, Scheduled: 133.71ms, Blocked 2.02s (Input: 1.59s, Output: 0.00ns), Input: 361613 rows (9.28MB); per task: avg.: 361613.00 std.dev.: 0.00, Output: 368793 rows (28.01MB)
+    Peak Memory: 22.08MB, Tasks count: 1; per task: max: 22.08MB
+    Output buffer active time: 163.01ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.05, p90=2.83, p95=2.85, p99=3.76, min=0.00, max=3.76}
+    Task output distribution: {count=1.00, p01=28.01MB, p05=28.01MB, p10=28.01MB, p25=28.01MB, p50=28.01MB, p75=28.01MB, p90=28.01MB, p95=28.01MB, p99=28.01MB, max=28.01MB}
+    Task input distribution: {count=1.00, p01=9.28MB, p05=9.28MB, p10=9.28MB, p25=9.28MB, p50=9.28MB, p75=9.28MB, p90=9.28MB, p95=9.28MB, p99=9.28MB, max=9.28MB}
+    Output layout: [id, borough, expr_19, expr_34, expr_35, expr_39, expr_40, expr_41, expr_42]
+    Output partitioning: HASH [id]
+    Project[]
+    │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, expr_34:bigint, expr_35:integer, expr_39:bigint, expr_40:bigint, expr_41:bigint, expr_42:bigint]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   CPU: 27.00ms (0.92%), Scheduled: 27.00ms (0.90%), Blocked: 0.00ns (0.00%), Output: 368793 rows (28.01MB)
+    │   metrics:
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[11502870], wallNanosBuckets=[11359389]}
+    │     'CPU time distribution (s)' = {count=1, p01=0.01, p05=0.01, p10=0.01, p25=0.01, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.01, max=0.01}
+    │     'Input rows distribution' = {count=1, p01=368793.00, p05=368793.00, p10=368793.00, p25=368793.00, p50=368793.00, p75=368793.00, p90=368793.00, p95=368793.00, p99=368793.00, min=368793.00, max=368793.00}
+    │     'Projection CPU time' = {duration=7.34ms}
+    │     'Scheduled time distribution (s)' = {count=1, p01=0.01, p05=0.01, p10=0.01, p25=0.01, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.01, max=0.01}
+    │   Input avg.: 368793.00 rows, Input std.dev.: 0.00%
+    │   expr_34 := COALESCE(requests_23, bigint '0')
+    │   expr_35 := integer '168'
+    │   expr_39 := bigint '168'
+    │   expr_40 := bigint '336'
+    │   expr_41 := bigint '504'
+    │   expr_42 := bigint '672'
+    └─ LeftJoin[criteria = (id = zone_id_20) AND (expr_19 = hour_start_21), distribution = REPLICATED]
+       │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone, requests_23:bigint]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: 9.26MB, network: 0B}
+       │   CPU: 93.00ms (3.17%), Scheduled: 93.00ms (3.09%), Blocked: 106.00ms (1.02%), Output: 368793 rows (13.93MB)
+       │   Left (probe) metrics:
+       │     'Blocked time distribution (s)' = {count=1, p01=0.01, p05=0.01, p10=0.01, p25=0.01, p50=0.01, p75=0.01, p90=0.01, p95=0.01, p99=0.01, min=0.01, max=0.01}
+       │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[66709903], wallNanosBuckets=[66877740]}
+       │     'CPU time distribution (s)' = {count=1, p01=0.07, p05=0.07, p10=0.07, p25=0.07, p50=0.07, p75=0.07, p90=0.07, p95=0.07, p99=0.07, min=0.07, max=0.07}
+       │     'Input rows distribution' = {count=1, p01=368793.00, p05=368793.00, p10=368793.00, p25=368793.00, p50=368793.00, p75=368793.00, p90=368793.00, p95=368793.00, p99=368793.00, min=368793.00, max=368793.00}
+       │     'Scheduled time distribution (s)' = {count=1, p01=0.07, p05=0.07, p10=0.07, p25=0.07, p50=0.07, p75=0.07, p90=0.07, p95=0.07, p99=0.07, min=0.07, max=0.07}
+       │   Right (build) metrics:
+       │     'Blocked time distribution (s)' = {count=1, p01=0.10, p05=0.10, p10=0.10, p25=0.10, p50=0.10, p75=0.10, p90=0.10, p95=0.10, p99=0.10, min=0.10, max=0.10}
+       │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[25443579], wallNanosBuckets=[25332820]}
+       │     'CPU time distribution (s)' = {count=1, p01=0.03, p05=0.03, p10=0.03, p25=0.03, p50=0.03, p75=0.03, p90=0.03, p95=0.03, p99=0.03, min=0.03, max=0.03}
+       │     'Input rows distribution' = {count=1, p01=359674.00, p05=359674.00, p10=359674.00, p25=359674.00, p50=359674.00, p75=359674.00, p90=359674.00, p95=359674.00, p99=359674.00, min=359674.00, max=359674.00}
+       │     'Scheduled time distribution (s)' = {count=1, p01=0.03, p05=0.03, p10=0.03, p25=0.03, p50=0.03, p75=0.03, p90=0.03, p95=0.03, p99=0.03, min=0.03, max=0.03}
+       │   Left (probe) Input avg.: 368793.00 rows, Input std.dev.: 0.00%
+       │   Right (build) Input avg.: 359674.00 rows, Input std.dev.: 0.00%
+       │   Distribution: REPLICATED
+       ├─ CrossJoin[]
+       │  │   Layout: [id:integer, borough:varchar, expr_19:timestamp(6) with time zone]
+       │  │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+       │  │   CPU: 3.00ms (0.10%), Scheduled: 3.00ms (0.10%), Blocked: 109.00ms (1.05%), Output: 368793 rows (10.76MB)
+       │  │   Distribution: REPLICATED
+       │  ├─ InnerJoin[criteria = (id = zone_id), distribution = REPLICATED]
+       │  │  │   Layout: [id:integer, borough:varchar]
+       │  │  │   Estimates: {rows: ? (?), cpu: ?, memory: 1.28kB, network: 0B}
+       │  │  │   CPU: 2.00ms (0.07%), Scheduled: 3.00ms (0.10%), Blocked: 124.00ms (1.20%), Output: 261 rows (4.49kB)
+       │  │  │   Left (probe) metrics:
+       │  │  │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[1887671], wallNanosBuckets=[1909986]}
+       │  │  │     'CPU time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │  │     'Input rows distribution' = {count=1, p01=261.00, p05=261.00, p10=261.00, p25=261.00, p50=261.00, p75=261.00, p90=261.00, p95=261.00, p99=261.00, min=261.00, max=261.00}
+       │  │  │     'Scheduled time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │  │   Right (build) metrics:
+       │  │  │     'Blocked time distribution (s)' = {count=1, p01=0.12, p05=0.12, p10=0.12, p25=0.12, p50=0.12, p75=0.12, p90=0.12, p95=0.12, p99=0.12, min=0.12, max=0.12}
+       │  │  │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[656957], wallNanosBuckets=[901418]}
+       │  │  │     'CPU time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │  │     'Input rows distribution' = {count=1, p01=263.00, p05=263.00, p10=263.00, p25=263.00, p50=263.00, p75=263.00, p90=263.00, p95=263.00, p99=263.00, min=263.00, max=263.00}
+       │  │  │     'Scheduled time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │  │   Left (probe) Input avg.: 261.00 rows, Input std.dev.: 0.00%
+       │  │  │   Right (build) Input avg.: 263.00 rows, Input std.dev.: 0.00%
+       │  │  │   Distribution: REPLICATED
+       │  │  │   dynamicFilterAssignments = {zone_id -> #df_2260}
+       │  │  ├─ ScanFilter[table = zones:public.zones zones.public.zones constraint on [placeholder] columns=[id:integer:int4, borough:varchar:text], dynamicFilters = {id = #df_2260}]
+       │  │  │      Layout: [id:integer, borough:varchar]
+       │  │  │      Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}/{rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │  │  │      CPU: 1.00ms (0.03%), Scheduled: 2.00ms (0.07%), Blocked: 2.00ms (0.02%), Output: 261 rows (4.49kB)
+       │  │  │      metrics:
+       │  │  │        'Blocked time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │  │        'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[1299599], wallNanosBuckets=[1636160]}
+       │  │  │        'CPU time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │  │        'Dynamic Filter CPU time' = {duration=8.31us}
+       │  │  │        'Dynamic Filter output positions' = LongCount{total=261}
+       │  │  │        'Input rows distribution' = {count=1, p01=263.00, p05=263.00, p10=263.00, p25=263.00, p50=263.00, p75=263.00, p90=263.00, p95=263.00, p99=263.00, min=263.00, max=263.00}
+       │  │  │        'Projection CPU time' = {duration=3.85us}
+       │  │  │        'Scheduled time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │  │      Input avg.: 263.00 rows, Input std.dev.: 0.00%
+       │  │  │      id := id:integer:int4
+       │  │  │      borough := borough:varchar:text
+       │  │  │      Input: 263 rows (4.52kB), Filtered: 0.76%, Physical input time: 1.98ms, Splits: 1, Splits generation wait time: 32.56ms
+       │  │  │      Dynamic filters: 
+       │  │  │          - df_2260, [ SortedRangeSet[type=integer, ranges=263, {[1], ..., [265]}] ], collection time=48.78ms
+       │  │  └─ LocalExchange[partitioning = SINGLE]
+       │  │     │   Layout: [zone_id:integer]
+       │  │     │   Estimates: {rows: 263 (1.28kB), cpu: 0, memory: 0B, network: 0B}
+       │  │     │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 26.00ms (0.25%), Output: 263 rows (1.28kB)
+       │  │     │   metrics:
+       │  │     │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[269542], wallNanosBuckets=[296446]}
+       │  │     │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │     │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=13.00, p90=94.00, p95=127.00, p99=127.00, min=0.00, max=127.00}
+       │  │     │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │     │   Input avg.: 16.44 rows, Input std.dev.: 223.80%
+       │  │     └─ RemoteSource[sourceFragmentIds = [3]]
+       │  │            Layout: [zone_id:integer]
+       │  │            CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 433.00ms (4.18%), Output: 263 rows (1.28kB)
+       │  │            metrics:
+       │  │              'Blocked time distribution (s)' = {count=16, p01=0.03, p05=0.03, p10=0.03, p25=0.03, p50=0.03, p75=0.03, p90=0.03, p95=0.03, p99=0.03, min=0.03, max=0.03}
+       │  │              'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[142010], wallNanosBuckets=[149575]}
+       │  │              'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │              'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=13.00, p90=94.00, p95=127.00, p99=127.00, min=0.00, max=127.00}
+       │  │              'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │  │            Input avg.: 16.44 rows, Input std.dev.: 223.80%
+       │  └─ LocalExchange[partitioning = SINGLE]
+       │     │   Layout: [expr_19:timestamp(6) with time zone]
+       │     │   Estimates: {rows: ? (?), cpu: 0, memory: 0B, network: 0B}
+       │     │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 45.00ms (0.43%), Output: 1413 rows (17.94kB)
+       │     │   metrics:
+       │     │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[208516], wallNanosBuckets=[241435]}
+       │     │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │     │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=512.00, p95=646.00, p99=646.00, min=0.00, max=646.00}
+       │     │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │     │   Input avg.: 88.31 rows, Input std.dev.: 222.85%
+       │     └─ RemoteSource[sourceFragmentIds = [5]]
+       │            Layout: [expr_19:timestamp(6) with time zone]
+       │            CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 711.00ms (6.86%), Output: 1413 rows (17.94kB)
+       │            metrics:
+       │              'Blocked time distribution (s)' = {count=16, p01=0.04, p05=0.04, p10=0.04, p25=0.04, p50=0.04, p75=0.05, p90=0.05, p95=0.05, p99=0.05, min=0.04, max=0.05}
+       │              'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[79453], wallNanosBuckets=[84650]}
+       │              'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │              'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=512.00, p95=646.00, p99=646.00, min=0.00, max=646.00}
+       │              'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │            Input avg.: 88.31 rows, Input std.dev.: 222.85%
+       └─ LocalExchange[partitioning = SINGLE]
+          │   Layout: [zone_id_20:integer, hour_start_21:timestamp(6) with time zone, requests_23:bigint]
+          │   Estimates: {rows: 359674 (9.26MB), cpu: 0, memory: 0B, network: 0B}
+          │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 28.00ms (0.27%), Output: 359674 rows (9.26MB)
+          │   metrics:
+          │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[352090], wallNanosBuckets=[357664]}
+          │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=1.00, p50=8192.00, p75=57341.00, p90=73728.00, p95=81951.00, p99=81951.00, min=0.00, max=81951.00}
+          │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          │   Input avg.: 22479.63 rows, Input std.dev.: 125.59%
+          └─ RemoteSource[sourceFragmentIds = [7]]
+                 Layout: [zone_id_20:integer, hour_start_21:timestamp(6) with time zone, requests_23:bigint]
+                 CPU: 4.00ms (0.14%), Scheduled: 4.00ms (0.13%), Blocked: 440.00ms (4.25%), Output: 359674 rows (9.26MB)
+                 metrics:
+                   'Blocked time distribution (s)' = {count=16, p01=0.02, p05=0.02, p10=0.03, p25=0.03, p50=0.03, p75=0.03, p90=0.03, p95=0.03, p99=0.03, min=0.02, max=0.03}
+                   'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[3719988], wallNanosBuckets=[4019138]}
+                   'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                   'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=1.00, p50=8192.00, p75=57341.00, p90=73728.00, p95=81951.00, p99=81951.00, min=0.00, max=81951.00}
+                   'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                 Input avg.: 22479.63 rows, Input std.dev.: 125.59%
+
+Fragment 3 [HASH]
+    CPU: 4.54ms, Scheduled: 4.79ms, Blocked 620.10ms (Input: 295.53ms, Output: 0.00ns), Input: 525 rows (2.56kB); per task: avg.: 525.00 std.dev.: 0.00, Output: 263 rows (1.28kB)
+    Peak Memory: 2.65kB, Tasks count: 1; per task: max: 1.00MB
+    Output buffer active time: 45.32ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    Task output distribution: {count=1.00, p01=1.28kB, p05=1.28kB, p10=1.28kB, p25=1.28kB, p50=1.28kB, p75=1.28kB, p90=1.28kB, p95=1.28kB, p99=1.28kB, max=1.28kB}
+    Task input distribution: {count=1.00, p01=2.56kB, p05=2.56kB, p10=2.56kB, p25=2.56kB, p50=2.56kB, p75=2.56kB, p90=2.56kB, p95=2.56kB, p99=2.56kB, max=2.56kB}
+    Output layout: [zone_id]
+    Output partitioning: BROADCAST []
+    Aggregate[type = FINAL, keys = [zone_id]]
+    │   Layout: [zone_id:integer]
+    │   Estimates: {rows: 263 (1.28kB), cpu: 1.72M, memory: 1.28kB, network: 0B}
+    │   CPU: 2.00ms (0.07%), Scheduled: 2.00ms (0.07%), Blocked: 0.00ns (0.00%), Output: 263 rows (1.28kB)
+    │   metrics:
+    │     'Accumulator update CPU time' = {duration=0.00ns}
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[1827412], wallNanosBuckets=[1952639]}
+    │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │     'Group by hash update CPU time' = {duration=242.25us}
+    │     'Input rows distribution' = {count=16, p01=20.00, p05=20.00, p10=20.00, p25=27.00, p50=32.00, p75=38.00, p90=44.00, p95=54.00, p99=54.00, min=20.00, max=54.00}
+    │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+    │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │   Input avg.: 32.81 rows, Input std.dev.: 27.62%
+    └─ LocalExchange[partitioning = HASH, arguments = [zone_id::integer]]
+       │   Layout: [zone_id:integer]
+       │   Estimates: {rows: 359674 (1.72MB), cpu: 1.72M, memory: 0B, network: 0B}
+       │   CPU: 2.00ms (0.07%), Scheduled: 2.00ms (0.07%), Blocked: 324.00ms (3.13%), Output: 525 rows (2.56kB)
+       │   metrics:
+       │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[1178810], wallNanosBuckets=[1224669]}
+       │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=262.00, p95=263.00, p99=263.00, min=0.00, max=263.00}
+       │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │   Input avg.: 32.81 rows, Input std.dev.: 264.58%
+       └─ RemoteSource[sourceFragmentIds = [4]]
+              Layout: [zone_id:integer]
+              CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 296.00ms (2.86%), Output: 525 rows (2.56kB)
+              metrics:
+                'Blocked time distribution (s)' = {count=16, p01=0.02, p05=0.02, p10=0.02, p25=0.02, p50=0.02, p75=0.02, p90=0.02, p95=0.02, p99=0.02, min=0.02, max=0.02}
+                'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[45677], wallNanosBuckets=[49334]}
+                'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=262.00, p95=263.00, p99=263.00, min=0.00, max=263.00}
+                'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+              Input avg.: 32.81 rows, Input std.dev.: 264.58%
+
+Fragment 4 [SOURCE]
+    CPU: 13.05ms, Scheduled: 13.06ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 359674 rows (1.72MB); per task: avg.: 359674.00 std.dev.: 0.00, Output: 525 rows (2.56kB)
+    Peak Memory: 3.20kB, Tasks count: 1; per task: max: 3.20kB
+    Output buffer active time: 21.08ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.01, min=0.00, max=0.01}
+    Task output distribution: {count=1.00, p01=2.56kB, p05=2.56kB, p10=2.56kB, p25=2.56kB, p50=2.56kB, p75=2.56kB, p90=2.56kB, p95=2.56kB, p99=2.56kB, max=2.56kB}
+    Task input distribution: {count=1.00, p01=1.72MB, p05=1.72MB, p10=1.72MB, p25=1.72MB, p50=1.72MB, p75=1.72MB, p90=1.72MB, p95=1.72MB, p99=1.72MB, max=1.72MB}
+    Output layout: [zone_id]
+    Output partitioning: HASH [zone_id]
+    Aggregate[type = PARTIAL, keys = [zone_id]]
+    │   Layout: [zone_id:integer]
+    │   Estimates: {rows: 359674 (1.72MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 8.00ms (0.27%), Scheduled: 8.00ms (0.27%), Blocked: 0.00ns (0.00%), Output: 525 rows (2.56kB)
+    │   metrics:
+    │     'Accumulator update CPU time' = {duration=0.00ns}
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[7709253], wallNanosBuckets=[7714700]}
+    │     'CPU time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │     'Group by hash update CPU time' = {duration=6.63ms}
+    │     'Input rows distribution' = {count=2, p01=171228.00, p05=171228.00, p10=171228.00, p25=171228.00, p50=188446.00, p75=188446.00, p90=188446.00, p95=188446.00, p99=188446.00, min=171228.00, max=188446.00}
+    │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+    │     'Scheduled time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │   Input avg.: 179837.00 rows, Input std.dev.: 4.79%
+    └─ TableScan[table = iceberg:analytics.fct_zone_hour$data@2395278135717672608]
+           Layout: [zone_id:integer]
+           Estimates: {rows: 359674 (1.72MB), cpu: 1.72M, memory: 0B, network: 0B}
+           CPU: 5.00ms (0.17%), Scheduled: 5.00ms (0.17%), Blocked: 0.00ns (0.00%), Output: 359674 rows (1.72MB)
+           connector metrics:
+             'ParquetReaderCompressionFormat_ZSTD' = LongCount{total=239796}
+             'ParquetSelectedPositionsPushdowns' = LongCount{total=0}
+             'bytesReadExternally' = LongCount{total=0}
+             'bytesReadFromCache' = LongCount{total=5074034}
+           splits generation metrics:
+             'dataFileSizeBytes' = LongCount{total=5074034}
+             'dataFiles' = LongCount{total=2}
+             'dataManifests' = LongCount{total=2}
+             'deleteFileSizeBytes' = LongCount{total=0}
+             'deleteManifests' = LongCount{total=0}
+             'deletionVectorFiles' = LongCount{total=0}
+             'equalityDeleteFiles' = LongCount{total=0}
+             'positionalDeleteFiles' = LongCount{total=0}
+             'projectedFieldIds' = IntList[integers=[1]]
+             'scanPlanningDuration' = {duration=10.00ms}
+             'skippedDataManifests' = LongCount{total=1}
+             'skippedDeleteManifests' = LongCount{total=1}
+           metrics:
+             'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[5188981], wallNanosBuckets=[5154232]}
+             'CPU time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+             'Input rows distribution' = {count=2, p01=171228.00, p05=171228.00, p10=171228.00, p25=171228.00, p50=188446.00, p75=188446.00, p90=188446.00, p95=188446.00, p99=188446.00, min=171228.00, max=188446.00}
+             'Scheduled time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+           Input avg.: 179837.00 rows, Input std.dev.: 4.79%
+           zone_id := 1:zone_id:integer
+           Input: 359674 rows (1.72MB), Physical input: 4.84MB, Physical input time: 3.05ms, Splits: 2, Splits generation wait time: 10.61ms
+
+Fragment 5 [SINGLE]
+    CPU: 3.36ms, Scheduled: 4.12ms, Blocked 1.27s (Input: 599.41ms, Output: 0.00ns), Input: 2 rows (52B); per task: avg.: 2.00 std.dev.: 0.00, Output: 1413 rows (17.94kB)
+    Peak Memory: 1.00MB, Tasks count: 1; per task: max: 1.00MB
+    Output buffer active time: 50.36ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.01, min=0.00, max=0.01}
+    Task output distribution: {count=1.00, p01=17.94kB, p05=17.94kB, p10=17.94kB, p25=17.94kB, p50=17.94kB, p75=17.94kB, p90=17.94kB, p95=17.94kB, p99=17.94kB, max=17.94kB}
+    Task input distribution: {count=1.00, p01=52B, p05=52B, p10=52B, p25=52B, p50=52B, p75=52B, p90=52B, p95=52B, p99=52B, max=52B}
+    Output layout: [expr_19]
+    Output partitioning: BROADCAST []
+    Project[]
+    │   Layout: [expr_19:timestamp(6) with time zone]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   CPU: 1.00ms (0.03%), Scheduled: 2.00ms (0.07%), Blocked: 0.00ns (0.00%), Output: 1413 rows (17.94kB)
+    │   metrics:
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[963514], wallNanosBuckets=[1600800]}
+    │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=1413.00, p99=1413.00, min=0.00, max=1413.00}
+    │     'Projection CPU time' = {duration=1.42ms}
+    │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │   Input avg.: 88.31 rows, Input std.dev.: 387.30%
+    │   expr_19 := date_add(varchar(4) 'hour', field, min)
+    └─ CrossJoin Unnest[replicate = [min:timestamp(6) with time zone], unnest = [expr_18:array(bigint)]]
+       │   Layout: [min:timestamp(6) with time zone, field:bigint]
+       │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1413 rows (30.36kB)
+       │   metrics:
+       │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[257655], wallNanosBuckets=[254371]}
+       │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+       │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+       └─ Project[]
+          │   Layout: [min:timestamp(6) with time zone, expr_18:array(bigint)]
+          │   Estimates: {rows: 1 (68B), cpu: 68, memory: 0B, network: 0B}
+          │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (12.44kB)
+          │   metrics:
+          │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[513216], wallNanosBuckets=[555950]}
+          │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+          │     'Projection CPU time' = {duration=187.83us}
+          │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+          │   expr_18 := sequence(bigint '0', $operator$subtract(date_diff(varchar(4) 'hour', min, $operator$add(date_trunc(varchar(3) 'day', max), interval day(1) to second(0) '1 00:00:00')), bigint '1'))
+          └─ LocalExchange[partitioning = ROUND_ROBIN]
+             │   Layout: [min:timestamp(6) with time zone, max:timestamp(6) with time zone]
+             │   Estimates: {rows: 1 (26B), cpu: 26, memory: 0B, network: 0B}
+             │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 634.00ms (6.12%), Output: 1 row (26B)
+             │   metrics:
+             │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[381024], wallNanosBuckets=[379183]}
+             │     'CPU time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+             │     'Input rows distribution' = {count=1, p01=1.00, p05=1.00, p10=1.00, p25=1.00, p50=1.00, p75=1.00, p90=1.00, p95=1.00, p99=1.00, min=1.00, max=1.00}
+             │     'Scheduled time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+             │   Input avg.: 1.00 rows, Input std.dev.: 0.00%
+             └─ Aggregate[type = FINAL]
+                │   Layout: [min:timestamp(6) with time zone, max:timestamp(6) with time zone]
+                │   Estimates: {rows: 1 (26B), cpu: 8.92M, memory: 26B, network: 0B}
+                │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (26B)
+                │   metrics:
+                │     'Accumulator update CPU time' = {duration=47.39us}
+                │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[108846], wallNanosBuckets=[110247]}
+                │     'CPU time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                │     'Group by hash update CPU time' = {duration=0.00ns}
+                │     'Input rows distribution' = {count=1, p01=2.00, p05=2.00, p10=2.00, p25=2.00, p50=2.00, p75=2.00, p90=2.00, p95=2.00, p99=2.00, min=2.00, max=2.00}
+                │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+                │     'Scheduled time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                │   Input avg.: 2.00 rows, Input std.dev.: 0.00%
+                │   min := min(min_77)
+                │   max := max(max_78)
+                └─ LocalExchange[partitioning = SINGLE]
+                   │   Layout: [min_77:timestamp(6) with time zone, max_78:timestamp(6) with time zone]
+                   │   Estimates: {rows: 359674 (8.92MB), cpu: 0, memory: 0B, network: 0B}
+                   │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 38.00ms (0.37%), Output: 2 rows (52B)
+                   │   metrics:
+                   │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[219137], wallNanosBuckets=[246333]}
+                   │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                   │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=1.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+                   │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                   │   Input avg.: 0.13 rows, Input std.dev.: 264.58%
+                   └─ RemoteSource[sourceFragmentIds = [6]]
+                          Layout: [min_77:timestamp(6) with time zone, max_78:timestamp(6) with time zone]
+                          CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 599.00ms (5.78%), Output: 2 rows (52B)
+                          metrics:
+                            'Blocked time distribution (s)' = {count=16, p01=0.03, p05=0.03, p10=0.03, p25=0.04, p50=0.04, p75=0.04, p90=0.04, p95=0.04, p99=0.04, min=0.03, max=0.04}
+                            'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[39385], wallNanosBuckets=[42485]}
+                            'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                            'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=1.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+                            'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                          Input avg.: 0.13 rows, Input std.dev.: 264.58%
+
+Fragment 6 [SOURCE]
+    CPU: 57.11ms, Scheduled: 56.78ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 359674 rows (4.46MB); per task: avg.: 359674.00 std.dev.: 0.00, Output: 2 rows (52B)
+    Peak Memory: 136B, Tasks count: 1; per task: max: 136B
+    Output buffer active time: 32.88ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    Task output distribution: {count=1.00, p01=52B, p05=52B, p10=52B, p25=52B, p50=52B, p75=52B, p90=52B, p95=52B, p99=52B, max=52B}
+    Task input distribution: {count=1.00, p01=4.46MB, p05=4.46MB, p10=4.46MB, p25=4.46MB, p50=4.46MB, p75=4.46MB, p90=4.46MB, p95=4.46MB, p99=4.46MB, max=4.46MB}
+    Output layout: [min_77, max_78]
+    Output partitioning: SINGLE []
+    Aggregate[type = PARTIAL]
+    │   Layout: [min_77:timestamp(6) with time zone, max_78:timestamp(6) with time zone]
+    │   Estimates: {rows: 359674 (8.92MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 52.00ms (1.77%), Scheduled: 52.00ms (1.73%), Blocked: 0.00ns (0.00%), Output: 2 rows (52B)
+    │   metrics:
+    │     'Accumulator update CPU time' = {duration=51.22ms}
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[52242311], wallNanosBuckets=[51936182]}
+    │     'CPU time distribution (s)' = {count=2, p01=0.03, p05=0.03, p10=0.03, p25=0.03, p50=0.03, p75=0.03, p90=0.03, p95=0.03, p99=0.03, min=0.03, max=0.03}
+    │     'Group by hash update CPU time' = {duration=0.00ns}
+    │     'Input rows distribution' = {count=2, p01=171228.00, p05=171228.00, p10=171228.00, p25=171228.00, p50=188446.00, p75=188446.00, p90=188446.00, p95=188446.00, p99=188446.00, min=171228.00, max=188446.00}
+    │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+    │     'Scheduled time distribution (s)' = {count=2, p01=0.03, p05=0.03, p10=0.03, p25=0.03, p50=0.03, p75=0.03, p90=0.03, p95=0.03, p99=0.03, min=0.03, max=0.03}
+    │   Input avg.: 179837.00 rows, Input std.dev.: 4.79%
+    │   min_77 := min(hour_start_4)
+    │   max_78 := max(hour_start_4)
+    └─ TableScan[table = iceberg:analytics.fct_zone_hour$data@2395278135717672608]
+           Layout: [hour_start_4:timestamp(6) with time zone]
+           Estimates: {rows: 359674 (4.46MB), cpu: 4.46M, memory: 0B, network: 0B}
+           CPU: 5.00ms (0.17%), Scheduled: 5.00ms (0.17%), Blocked: 0.00ns (0.00%), Output: 359674 rows (4.46MB)
+           connector metrics:
+             'ParquetReaderCompressionFormat_ZSTD' = LongCount{total=153734}
+             'ParquetSelectedPositionsPushdowns' = LongCount{total=0}
+             'bytesReadExternally' = LongCount{total=0}
+             'bytesReadFromCache' = LongCount{total=5074034}
+           splits generation metrics:
+             'dataFileSizeBytes' = LongCount{total=5074034}
+             'dataFiles' = LongCount{total=2}
+             'dataManifests' = LongCount{total=2}
+             'deleteFileSizeBytes' = LongCount{total=0}
+             'deleteManifests' = LongCount{total=0}
+             'deletionVectorFiles' = LongCount{total=0}
+             'equalityDeleteFiles' = LongCount{total=0}
+             'positionalDeleteFiles' = LongCount{total=0}
+             'projectedFieldIds' = IntList[integers=[2]]
+             'scanPlanningDuration' = {duration=10.00ms}
+             'skippedDataManifests' = LongCount{total=1}
+             'skippedDeleteManifests' = LongCount{total=1}
+           metrics:
+             'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[4765482], wallNanosBuckets=[4744273]}
+             'CPU time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+             'Input rows distribution' = {count=2, p01=171228.00, p05=171228.00, p10=171228.00, p25=171228.00, p50=188446.00, p75=188446.00, p90=188446.00, p95=188446.00, p99=188446.00, min=171228.00, max=188446.00}
+             'Scheduled time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+           Input avg.: 179837.00 rows, Input std.dev.: 4.79%
+           hour_start_4 := 2:hour_start:timestamp(6) with time zone
+           Input: 359674 rows (4.46MB), Physical input: 4.84MB, Physical input time: 1.78ms, Splits: 2, Splits generation wait time: 10.61ms
+
+Fragment 7 [SOURCE]
+    CPU: 11.54ms, Scheduled: 12.25ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 359674 rows (9.26MB); per task: avg.: 359674.00 std.dev.: 0.00, Output: 359674 rows (9.26MB)
+    Peak Memory: 11.12MB, Tasks count: 1; per task: max: 11.12MB
+    Output buffer active time: 34.50ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.58, p25=4.63, p50=5.56, p75=5.56, p90=5.56, p95=5.56, p99=5.56, min=0.00, max=5.56}
+    Task output distribution: {count=1.00, p01=9.26MB, p05=9.26MB, p10=9.26MB, p25=9.26MB, p50=9.26MB, p75=9.26MB, p90=9.26MB, p95=9.26MB, p99=9.26MB, max=9.26MB}
+    Task input distribution: {count=1.00, p01=9.26MB, p05=9.26MB, p10=9.26MB, p25=9.26MB, p50=9.26MB, p75=9.26MB, p90=9.26MB, p95=9.26MB, p99=9.26MB, max=9.26MB}
+    Output layout: [zone_id_20, hour_start_21, requests_23]
+    Output partitioning: BROADCAST []
+    TableScan[table = iceberg:analytics.fct_zone_hour$data@2395278135717672608]
+        Layout: [zone_id_20:integer, hour_start_21:timestamp(6) with time zone, requests_23:bigint]
+        Estimates: {rows: 359674 (9.26MB), cpu: 9.26M, memory: 0B, network: 0B}
+        CPU: 12.00ms (0.41%), Scheduled: 13.00ms (0.43%), Blocked: 0.00ns (0.00%), Output: 359674 rows (9.26MB)
+        connector metrics:
+          'ParquetReaderCompressionFormat_ZSTD' = LongCount{total=818329}
+          'ParquetSelectedPositionsPushdowns' = LongCount{total=0}
+          'bytesReadExternally' = LongCount{total=0}
+          'bytesReadFromCache' = LongCount{total=5074034}
+        splits generation metrics:
+          'dataFileSizeBytes' = LongCount{total=5074034}
+          'dataFiles' = LongCount{total=2}
+          'dataManifests' = LongCount{total=2}
+          'deleteFileSizeBytes' = LongCount{total=0}
+          'deleteManifests' = LongCount{total=0}
+          'deletionVectorFiles' = LongCount{total=0}
+          'equalityDeleteFiles' = LongCount{total=0}
+          'positionalDeleteFiles' = LongCount{total=0}
+          'projectedFieldIds' = IntList[integers=[1, 2, 4]]
+          'scanPlanningDuration' = {duration=10.00ms}
+          'skippedDataManifests' = LongCount{total=1}
+          'skippedDeleteManifests' = LongCount{total=1}
+        metrics:
+          'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[8898271], wallNanosBuckets=[9624819]}
+          'CPU time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          'Input rows distribution' = {count=2, p01=171228.00, p05=171228.00, p10=171228.00, p25=171228.00, p50=188446.00, p75=188446.00, p90=188446.00, p95=188446.00, p99=188446.00, min=171228.00, max=188446.00}
+          'Scheduled time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+        Input avg.: 179837.00 rows, Input std.dev.: 4.79%
+        zone_id_20 := 1:zone_id:integer
+        requests_23 := 4:requests:bigint
+        hour_start_21 := 2:hour_start:timestamp(6) with time zone
+        Input: 359674 rows (9.26MB), Physical input: 4.84MB, Physical input time: 2.00ms, Splits: 2, Splits generation wait time: 10.54ms
+
+Fragment 8 [SINGLE]
+    CPU: 2.11ms, Scheduled: 2.23ms, Blocked 1.16s (Input: 575.58ms, Output: 0.00ns), Input: 2 rows (26B); per task: avg.: 2.00 std.dev.: 0.00, Output: 1 row (13B)
+    Peak Memory: 104B, Tasks count: 1; per task: max: 104B
+    Output buffer active time: 44.06ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    Task output distribution: {count=1.00, p01=13B, p05=13B, p10=13B, p25=13B, p50=13B, p75=13B, p90=13B, p95=13B, p99=13B, max=13B}
+    Task input distribution: {count=1.00, p01=26B, p05=26B, p10=26B, p25=26B, p50=26B, p75=26B, p90=26B, p95=26B, p99=26B, max=26B}
+    Output layout: [expr_73]
+    Output partitioning: BROADCAST []
+    Project[]
+    │   Layout: [expr_73:timestamp(6) with time zone]
+    │   Estimates: {rows: 1 (13B), cpu: 13, memory: 0B, network: 0B}
+    │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (13B)
+    │   metrics:
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[447587], wallNanosBuckets=[490825]}
+    │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+    │     'Projection CPU time' = {duration=104.17us}
+    │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+    │   expr_73 := $operator$add(date_trunc(varchar(3) 'day', max_72), interval day(1) to second(0) '1 00:00:00')
+    └─ LocalExchange[partitioning = ROUND_ROBIN]
+       │   Layout: [max_72:timestamp(6) with time zone]
+       │   Estimates: {rows: 1 (13B), cpu: 13, memory: 0B, network: 0B}
+       │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 550.00ms (5.31%), Output: 1 row (13B)
+       │   metrics:
+       │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[353562], wallNanosBuckets=[351693]}
+       │     'CPU time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │     'Input rows distribution' = {count=1, p01=1.00, p05=1.00, p10=1.00, p25=1.00, p50=1.00, p75=1.00, p90=1.00, p95=1.00, p99=1.00, min=1.00, max=1.00}
+       │     'Scheduled time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+       │   Input avg.: 1.00 rows, Input std.dev.: 0.00%
+       └─ Aggregate[type = FINAL]
+          │   Layout: [max_72:timestamp(6) with time zone]
+          │   Estimates: {rows: 1 (13B), cpu: 4.46M, memory: 13B, network: 0B}
+          │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (13B)
+          │   metrics:
+          │     'Accumulator update CPU time' = {duration=126.66us}
+          │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[220298], wallNanosBuckets=[222328]}
+          │     'CPU time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          │     'Group by hash update CPU time' = {duration=0.00ns}
+          │     'Input rows distribution' = {count=1, p01=2.00, p05=2.00, p10=2.00, p25=2.00, p50=2.00, p75=2.00, p90=2.00, p95=2.00, p99=2.00, min=2.00, max=2.00}
+          │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+          │     'Scheduled time distribution (s)' = {count=1, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+          │   Input avg.: 2.00 rows, Input std.dev.: 0.00%
+          │   max_72 := max(max_79)
+          └─ LocalExchange[partitioning = SINGLE]
+             │   Layout: [max_79:timestamp(6) with time zone]
+             │   Estimates: {rows: 359674 (4.46MB), cpu: 0, memory: 0B, network: 0B}
+             │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 36.00ms (0.35%), Output: 2 rows (26B)
+             │   metrics:
+             │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[219055], wallNanosBuckets=[245857]}
+             │     'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+             │     'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=1.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+             │     'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+             │   Input avg.: 0.13 rows, Input std.dev.: 264.58%
+             └─ RemoteSource[sourceFragmentIds = [9]]
+                    Layout: [max_79:timestamp(6) with time zone]
+                    CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 576.00ms (5.56%), Output: 2 rows (26B)
+                    metrics:
+                      'Blocked time distribution (s)' = {count=16, p01=0.03, p05=0.03, p10=0.03, p25=0.04, p50=0.04, p75=0.04, p90=0.04, p95=0.04, p99=0.04, min=0.03, max=0.04}
+                      'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[67568], wallNanosBuckets=[72155]}
+                      'CPU time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                      'Input rows distribution' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=1.00, p95=1.00, p99=1.00, min=0.00, max=1.00}
+                      'Scheduled time distribution (s)' = {count=16, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+                    Input avg.: 0.13 rows, Input std.dev.: 264.58%
+
+Fragment 9 [SOURCE]
+    CPU: 39.02ms, Scheduled: 42.14ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 359674 rows (4.46MB); per task: avg.: 359674.00 std.dev.: 0.00, Output: 2 rows (26B)
+    Peak Memory: 6.00MB, Tasks count: 1; per task: max: 6.00MB
+    Output buffer active time: 32.41ms, buffer utilization distribution (%): {p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+    Task output distribution: {count=1.00, p01=26B, p05=26B, p10=26B, p25=26B, p50=26B, p75=26B, p90=26B, p95=26B, p99=26B, max=26B}
+    Task input distribution: {count=1.00, p01=4.46MB, p05=4.46MB, p10=4.46MB, p25=4.46MB, p50=4.46MB, p75=4.46MB, p90=4.46MB, p95=4.46MB, p99=4.46MB, max=4.46MB}
+    Output layout: [max_79]
+    Output partitioning: SINGLE []
+    Aggregate[type = PARTIAL]
+    │   Layout: [max_79:timestamp(6) with time zone]
+    │   Estimates: {rows: 359674 (4.46MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 33.00ms (1.13%), Scheduled: 37.00ms (1.23%), Blocked: 0.00ns (0.00%), Output: 2 rows (26B)
+    │   metrics:
+    │     'Accumulator update CPU time' = {duration=34.79ms}
+    │     'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[33800492], wallNanosBuckets=[36891160]}
+    │     'CPU time distribution (s)' = {count=2, p01=0.02, p05=0.02, p10=0.02, p25=0.02, p50=0.02, p75=0.02, p90=0.02, p95=0.02, p99=0.02, min=0.02, max=0.02}
+    │     'Group by hash update CPU time' = {duration=0.00ns}
+    │     'Input rows distribution' = {count=2, p01=171228.00, p05=171228.00, p10=171228.00, p25=171228.00, p50=188446.00, p75=188446.00, p90=188446.00, p95=188446.00, p99=188446.00, min=171228.00, max=188446.00}
+    │     'Input rows processed without partial aggregation enabled' = LongCount{total=0}
+    │     'Scheduled time distribution (s)' = {count=2, p01=0.02, p05=0.02, p10=0.02, p25=0.02, p50=0.02, p75=0.02, p90=0.02, p95=0.02, p99=0.02, min=0.02, max=0.02}
+    │   Input avg.: 179837.00 rows, Input std.dev.: 4.79%
+    │   max_79 := max(hour_start_58)
+    └─ TableScan[table = iceberg:analytics.fct_zone_hour$data@2395278135717672608]
+           Layout: [hour_start_58:timestamp(6) with time zone]
+           Estimates: {rows: 359674 (4.46MB), cpu: 4.46M, memory: 0B, network: 0B}
+           CPU: 5.00ms (0.17%), Scheduled: 5.00ms (0.17%), Blocked: 0.00ns (0.00%), Output: 359674 rows (4.46MB)
+           connector metrics:
+             'ParquetReaderCompressionFormat_ZSTD' = LongCount{total=153734}
+             'ParquetSelectedPositionsPushdowns' = LongCount{total=0}
+             'bytesReadExternally' = LongCount{total=0}
+             'bytesReadFromCache' = LongCount{total=5074034}
+           splits generation metrics:
+             'dataFileSizeBytes' = LongCount{total=5074034}
+             'dataFiles' = LongCount{total=2}
+             'dataManifests' = LongCount{total=2}
+             'deleteFileSizeBytes' = LongCount{total=0}
+             'deleteManifests' = LongCount{total=0}
+             'deletionVectorFiles' = LongCount{total=0}
+             'equalityDeleteFiles' = LongCount{total=0}
+             'positionalDeleteFiles' = LongCount{total=0}
+             'projectedFieldIds' = IntList[integers=[2]]
+             'scanPlanningDuration' = {duration=10.00ms}
+             'skippedDataManifests' = LongCount{total=1}
+             'skippedDeleteManifests' = LongCount{total=1}
+           metrics:
+             'CPU and scheduled time usage over time' = ResourceUsageTimeSeriesSnapshot{startTimeEpochSeconds=1797895218, bucketWidthSeconds=1, cpuNanosBuckets=[5096890], wallNanosBuckets=[5126808]}
+             'CPU time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+             'Input rows distribution' = {count=2, p01=171228.00, p05=171228.00, p10=171228.00, p25=171228.00, p50=188446.00, p75=188446.00, p90=188446.00, p95=188446.00, p99=188446.00, min=171228.00, max=188446.00}
+             'Scheduled time distribution (s)' = {count=2, p01=0.00, p05=0.00, p10=0.00, p25=0.00, p50=0.00, p75=0.00, p90=0.00, p95=0.00, p99=0.00, min=0.00, max=0.00}
+           Input avg.: 179837.00 rows, Input std.dev.: 4.79%
+           hour_start_58 := 2:hour_start:timestamp(6) with time zone
+           Input: 359674 rows (4.46MB), Physical input: 4.84MB, Physical input time: 1.77ms, Splits: 2, Splits generation wait time: 10.67ms
+
+

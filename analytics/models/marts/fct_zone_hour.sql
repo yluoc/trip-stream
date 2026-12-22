@@ -2,7 +2,8 @@
     materialized='incremental',
     incremental_strategy='delete+insert',
     unique_key='day',
-    properties={'partitioning': "ARRAY['month(hour_start)']"}
+    properties={'partitioning': "ARRAY['month(hour_start)']"},
+    post_hook=["{{ compact_run_month('hour_start') }}", "{{ expire_snapshots() }}"]
 ) }}
 -- One run replaces its UTC day. Counts and the supply proxy come from the rollup of the rebuilt
 -- 5-minute rows; wait percentiles, which the rollup can't carry, from the day's pickups with the

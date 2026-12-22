@@ -26,6 +26,7 @@ curl localhost:8090/v1/zones/161/live         # X-Data-Source says redis or cass
 make bench-api                                # k6 knee search; then make bench-api RATE=<below the knee>
 make analytics START=2025-01-01 END=2025-02-28   # dbt build per day, as the DAG runs it
 make forecast-report                          # bench/results/analysis/forecast.txt
+make trino-bench LABEL=after                  # bench/results/trino/after/: Trino layout benchmark (summary.md)
 make test-analytics                           # re-running a dbt day changes nothing
 make pg-migrate                               # dq_results and rebuild baselines (Postgres db tripstream)
 make backfill START=2025-01-01 END=2025-01-31 # tripstream_daily for those UTC days (Airflow UI on :8080)

@@ -1,0 +1,13 @@
+# 2026-12-21T22:59:49Z day=2025-02-26 runs=5
+table,content,files,rows,bytes,avg_file_bytes
+trips.events_raw,data,61,118011889,1775010770,29098537
+trips.events_late,data,5,31896,497281,99456
+trips.zone_metrics_5m,data,59,4052901,48569400,823210
+trips.zone_metrics_hourly,data,59,359674,6678675,113198
+trips.zone_metrics_daily,data,1,15314,333343,333343
+analytics.fct_zone_hour,data,101,615462,10200992,101000
+analytics.fct_zone_hour,position_deletes,42,255788,522497,12440
+analytics.wait_zone_hour,data,101,601120,4506773,44622
+analytics.wait_zone_hour,position_deletes,42,249785,511343,12175
+analytics.airport_trips_hourly,data,108,7746,267678,2479
+analytics.airport_trips_hourly,position_deletes,49,3513,64443,1315

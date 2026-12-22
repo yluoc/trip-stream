@@ -2,7 +2,8 @@
     materialized='incremental',
     incremental_strategy='delete+insert',
     unique_key='day',
-    properties={'partitioning': "ARRAY['month(day)']"}
+    properties={'partitioning': "ARRAY['month(day)']"},
+    post_hook=["{{ compact_run_month('day', is_date=true) }}", "{{ expire_snapshots() }}"]
 ) }}
 -- Trips completed on the run's UTC day, by New York local pickup hour and whether they start or
 -- end at an airport (an airport pickup wins over an airport dropoff). A trip needs its

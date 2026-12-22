@@ -2,7 +2,8 @@
     materialized='incremental',
     incremental_strategy='delete+insert',
     unique_key='day',
-    properties={'partitioning': "ARRAY['month(hour_start)']"}
+    properties={'partitioning': "ARRAY['month(hour_start)']"},
+    post_hook=["{{ compact_run_month('hour_start') }}", "{{ expire_snapshots() }}"]
 ) }}
 -- Wait behaviour of each zone-hour of the run's day against its borough and its own past week.
 -- Hour of week is New York local time (Monday 00:00 = 0), since rider habits follow the local

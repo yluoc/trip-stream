@@ -1,0 +1,11 @@
+query,median_wall_ms,max_wall_ms,physical_input_mb,splits,data_files,data_manifests,delete_files,scan_planning_ms
+fct_zone_hour,1500,1500,18.97,6,6,3,0,8
+wait_zone_hour,951,951,4.60,4,2,4,0,22
+airport_trips_hourly,2188,2188,63.67,13,11,4,0,17
+supply_gap_runs,456,456,4.84,3,2,2,0,11
+forecast_zone_hour,913,913,19.36,9,8,8,0,41
+bench_dq_duplicate_event_ids,2308,2308,29.83,5,5,2,0,5
+bench_dq_volume_vs_trailing_weekdays,2480,2480,69.16,9,9,2,0,4
+bench_parity_check,568,568,5.64,6,6,3,0,3
+bench_oncall_zone_month,454,454,16.48,267,259,1,0,9
+bench_oncall_trip,441,441,27.87,5,3,2,0,4
